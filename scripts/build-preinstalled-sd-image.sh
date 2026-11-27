@@ -31,6 +31,7 @@ if [[ -b "${LOOP}p1" ]]; then mkdir -p "$TMP/root/boot/firmware"; mount "${LOOP}
 mkdir -p "$TMP/root/opt/kmd-build"; cp -a "$BASE/kmd" "$BASE/templates" "$BASE/static" "$BASE/scripts" "$BASE/systemd" "$BASE/app.py" "$BASE/requirements.txt" "$BASE/README.md" "$TMP/root/opt/kmd-build/"
 # Native ARM Linux builds can use chroot directly; cross-architecture builds need binfmt/qemu configured.
 for d in dev proc sys; do mkdir -p "$TMP/root/$d"; mount --bind "/$d" "$TMP/root/$d"; MOUNTS+=("$TMP/root/$d"); done
+mkdir -p "$TMP/root/dev/pts"; mount --bind /dev/pts "$TMP/root/dev/pts"; MOUNTS+=("$TMP/root/dev/pts")
 mkdir -p "$TMP/root/run"; mount -t tmpfs tmpfs "$TMP/root/run"; MOUNTS+=("$TMP/root/run")
 # DNS for apt/pip at build time, never on first boot.
 # Preserve target DNS configuration and restore it after build.

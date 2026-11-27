@@ -1,0 +1,15 @@
+[Unit]
+Description=KMD optional cross-mode voice bridge
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/kmd-hotspot/CrossMode.ini
+[Service]
+User=kmd
+Group=kmd
+SupplementaryGroups=dialout
+ExecStart=/usr/local/bin/MMDVM-CrossMode /etc/kmd-hotspot/CrossMode.ini
+WorkingDirectory=/var/lib/kmd-hotspot
+NoNewPrivileges=yes
+Restart=no
+[Install]
+WantedBy=multi-user.target

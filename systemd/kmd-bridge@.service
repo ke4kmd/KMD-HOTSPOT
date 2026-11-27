@@ -1,0 +1,15 @@
+[Unit]
+Description=KMD optional voice bridge %i
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/kmd-hotspot/bridges/%i.ini
+[Service]
+Type=simple
+User=kmd
+Group=kmd
+WorkingDirectory=/var/lib/kmd-hotspot
+ExecStart=/usr/local/bin/%i /etc/kmd-hotspot/bridges/%i.ini
+NoNewPrivileges=true
+Restart=no
+[Install]
+WantedBy=multi-user.target

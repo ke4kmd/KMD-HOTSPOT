@@ -1,0 +1,12 @@
+[Unit]
+Description=KMD supplemental weather audio
+After=network-online.target kmd-livebridge.service
+[Service]
+User=kmd
+Group=kmd
+WorkingDirectory=/opt/kmd-hotspot
+ExecStart=/opt/kmd-hotspot/.venv/bin/python -m kmd.weather_audio
+Restart=on-failure
+UMask=0077
+[Install]
+WantedBy=multi-user.target

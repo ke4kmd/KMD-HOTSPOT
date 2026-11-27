@@ -1,0 +1,10 @@
+[Unit]
+Description=KMD controlled RF calibration
+After=kmd-mmdvmhost.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/kmd-hotspot
+ExecStart=/opt/kmd-hotspot/.venv/bin/python -m kmd.autocal
+ExecStopPost=/opt/kmd-hotspot/.venv/bin/python -m kmd.autocal recover
+TimeoutStartSec=900
+TimeoutStopSec=90

@@ -1,0 +1,18 @@
+[Unit]
+Description=KMD MMDVM-Host RF modem
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kmd
+Group=kmd
+SupplementaryGroups=dialout
+WorkingDirectory=/var/lib/kmd-hotspot
+ExecStart=/usr/local/bin/MMDVM-Host /etc/kmd-hotspot/MMDVM-Host.ini
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

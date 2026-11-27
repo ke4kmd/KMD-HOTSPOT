@@ -1,0 +1,12 @@
+# Example only. Copy and customize one per installed gateway.
+# Name service kmd-dmrgateway.service, kmd-ysfgateway.service, etc.
+[Unit]
+Description=KMD external gateway
+After=network-online.target
+[Service]
+Type=simple
+User=kmd-radio
+ExecStart=/usr/local/bin/DMRGateway /etc/kmd-hotspot/DMRGateway.ini
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

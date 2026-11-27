@@ -1,0 +1,17 @@
+[Unit]
+Description=KMD YSFGateway for System Fusion
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kmd
+Group=kmd
+WorkingDirectory=/var/lib/kmd-hotspot
+ExecStart=/usr/local/bin/YSFGateway /etc/kmd-hotspot/YSFGateway.ini
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

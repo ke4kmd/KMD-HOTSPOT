@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Build-time installation into a Raspberry Pi OS disk image.
+# No application downloads or KMD installer are needed on first boot.
+# Requires a compatible Raspberry Pi OS image, Linux root, and build-time internet.
+set -euo pipefail
+if (( $# != 2 )); then echo 'Usage: sudo bash scripts/build-preinstalled-sd-image.sh BASE_PI_OS.img KMD-READY.img' >&2; exit 2; fi
+(( EUID == 0 )) || { echo 'Run on Linux as root' >&2; exit 1; }
+for c in losetup mount umount chroot findmnt blkid realpath df stat cp awk sync; do command -v "$c" >/dev/null || { echo "Missing: $c" >&2; exit 1; }; done
+SRC="$(realpath "$1")"; DST="$(realpath -m "$2")"
+[[ -f "$SRC" && "$SRC" != "$DST" ]] || { echo 'Missing source image or identical paths' >&2; exit 1; }
+BASE="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"; LOOP=''; MOUNTS=()
+cleanup(){ set +e; for ((i=${#MOUNTS[@]}-1;i>=0;i--)); do umount -R "${MOUNTS[i]}"; done; [[ -z "$LOOP" ]] || losetup -d "$LOOP"; rm -rf "$TMP"; if (( SUCCESS != 1 )); then rm -f -- "$DST"; fi; }
+trap cleanup EXIT
+cp --reflink=auto -- "$SRC" "$DST"
+# A failed build must not leave an output named as a ready-to-flash image.
+SUCCESS=0
+LOOP="$(losetup --find --show --partscan "$DST")"
+[[ -b "${LOOP}p2" ]] || { echo 'No root partition (p2) found' >&2; exit 1; }
+mkdir -p "$TMP/root"; mount "${LOOP}p2" "$TMP/root"; MOUNTS+=("$TMP/root")
+[[ -f "$TMP/root/etc/os-release" && -x "$TMP/root/bin/bash" ]] || { echo 'Not a supported Linux root filesystem' >&2; exit 1; }
+# Check for sufficient room before installing packages; do not silently overfill the image.
+FREE_KB="$(df -Pk "$TMP/root" | awk 'END{print $4}')"
+if (( FREE_KB < 1800000 )); then
+  echo "Base image has only ${FREE_KB} KiB free; provide an expanded base image with at least 1.8 GiB free." >&2
+  exit 1
+fi
+# Avoid overwriting a running Pi-Star installation or modifying a preconfigured image.
+[[ ! -e "$TMP/root/opt/kmd-hotspot" ]] || { echo 'KMD already installed in base image; use a clean Raspberry Pi OS image' >&2; exit 1; }
+if [[ -b "${LOOP}p1" ]]; then mkdir -p "$TMP/root/boot/firmware"; mount "${LOOP}p1" "$TMP/root/boot/firmware"; MOUNTS+=("$TMP/root/boot/firmware"); fi
+mkdir -p "$TMP/root/opt/kmd-build"; cp -a "$BASE/kmd" "$BASE/templates" "$BASE/static" "$BASE/scripts" "$BASE/systemd" "$BASE/app.py" "$BASE/requirements.txt" "$BASE/README.md" "$TMP/root/opt/kmd-build/"
+# Native ARM Linux builds can use chroot directly; cross-architecture builds need binfmt/qemu configured.
+for d in dev proc sys; do mkdir -p "$TMP/root/$d"; mount --bind "/$d" "$TMP/root/$d"; MOUNTS+=("$TMP/root/$d"); done
+mkdir -p "$TMP/root/run"; mount -t tmpfs tmpfs "$TMP/root/run"; MOUNTS+=("$TMP/root/run")
+# DNS for apt/pip at build time, never on first boot.
+# Preserve target DNS configuration and restore it after build.
+if [[ -e "$TMP/root/etc/resolv.conf" || -L "$TMP/root/etc/resolv.conf" ]]; then
+  cp -aL "$TMP/root/etc/resolv.conf" "$TMP/original-resolv.conf" || true
+fi
+rm -f "$TMP/root/etc/resolv.conf"
+cp -L /etc/resolv.conf "$TMP/root/etc/resolv.conf"
+# Do not allow packages to start daemons during image construction.
+printf '#!/bin/sh\nexit 101\n' > "$TMP/root/usr/sbin/policy-rc.d"; chmod 755 "$TMP/root/usr/sbin/policy-rc.d"
+if ! chroot "$TMP/root" /usr/bin/env KMD_IMAGE_BUILD=1 /bin/bash -c 'cd /opt/kmd-build && bash scripts/install.sh'; then
+  echo 'Image provisioning failed. Verify compatible ARM chroot/binfmt, internet, and available root filesystem space.' >&2
+  exit 1
+fi
+rm -f "$TMP/root/usr/sbin/policy-rc.d"
+if [[ -f "$TMP/original-resolv.conf" ]]; then
+  cp "$TMP/original-resolv.conf" "$TMP/root/etc/resolv.conf"
+fi
+# Install and verify core RF programs DURING IMAGE BUILD, not on the first boot.
+# The build intentionally fails if any required upstream program is unavailable.
+if ! chroot "$TMP/root" /usr/bin/env DEBIAN_FRONTEND=noninteractive /bin/bash -c 'cd /opt/kmd-build && bash scripts/build-radio-stack.sh'; then
+  echo 'Core RF stack build failed. Image is NOT ready to flash; inspect upstream build logs.' >&2
+  exit 1
+fi
+for binary in MMDVM-Host DMRGateway YSFGateway P25Gateway NXDNGateway; do
+  [[ -x "$TMP/root/usr/local/bin/$binary" ]] || { echo "Missing RF executable: $binary" >&2; exit 1; }
+done
+# The application and its dependencies are already installed; disable legacy first-boot installer.
+rm -f "$TMP/root/etc/systemd/system/multi-user.target.wants/kmd-firstboot.service"
+chroot "$TMP/root" /bin/bash -c 'cd /opt/kmd-hotspot && .venv/bin/python -c "import flask, waitress, kmd.web"'  
+# Verify systemd services and application artifacts exist before declaring success.
+for f in "$TMP/root/etc/systemd/system/kmd-dashboard.service" "$TMP/root/opt/kmd-hotspot/app.py" "$TMP/root/opt/kmd-hotspot/.venv/bin/waitress-serve"; do
+  [[ -f "$f" ]] || { echo "Missing installed component: $f" >&2; exit 1; }
+done
+mkdir -p "$TMP/root/var/lib/kmd-hotspot"; touch "$TMP/root/var/lib/kmd-hotspot/image-preinstalled"
+rm -rf "$TMP/root/opt/kmd-build"
+sync
+SUCCESS=1
+# Explicitly mark image as provisioned but not hardware-certified.
+echo "Preinstalled image created: $DST"
+echo 'Flash the .img with balenaEtcher; boot only on compatible Raspberry Pi hardware.'
+echo 'Core RF executables are installed; hardware modem firmware, wiring, configuration, and physical boot/RF tests are still required.'

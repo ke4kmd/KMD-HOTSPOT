@@ -1,0 +1,18 @@
+[Unit]
+Description=KMD optional analog DTMF audio listener
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kmd
+Group=kmd
+SupplementaryGroups=audio
+WorkingDirectory=/opt/kmd-hotspot
+ExecStart=/opt/kmd-hotspot/.venv/bin/python -m kmd.dtmf
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

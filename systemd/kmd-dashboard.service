@@ -1,0 +1,22 @@
+[Unit]
+Description=KMD HOTSPOT SOFTWARE local dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kmd
+Group=kmd
+WorkingDirectory=/opt/kmd-hotspot
+ExecStart=/opt/kmd-hotspot/.venv/bin/waitress-serve --host=127.0.0.1 --port=8080 app:app
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=no
+PrivateTmp=yes
+ProtectSystem=no
+ReadWritePaths=/var/lib/kmd-hotspot
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( EUID != 0 )); then echo 'Run with sudo: sudo bash scripts/install.sh' >&2; exit 1; fi
+if [[ ! -f kmd/web.py ]]; then echo 'Run from the extracted KMD release directory' >&2; exit 1; fi
+if systemctl is-active --quiet mmdvmhost.service || systemctl is-active --quiet pistar-mmdvmhost.service; then
+  echo 'Existing Pi-Star/MMDVMHost appears active. Do not install a second controller on the same modem.' >&2
+  exit 1
+fi
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y python3 python3-venv python3-pip nginx avahi-daemon alsa-utils sudo espeak ffmpeg iproute2
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3,9))'; then
+  echo 'Python 3.9+ required. Use a supported 32-bit Raspberry Pi OS on older ARM boards.' >&2; exit 1
+fi
+if ! id kmd >/dev/null 2>&1; then useradd --system --create-home --home-dir /var/lib/kmd-hotspot --shell /usr/sbin/nologin kmd; fi
+usermod -aG dialout,audio kmd
+install -d -m 0750 -o root -g kmd /etc/kmd-hotspot
+install -d -m 0700 -o kmd -g kmd /var/lib/kmd-hotspot
+install -d -m 0700 -o kmd -g kmd /var/lib/kmd-hotspot/dstar-hosts
+install -d -m 0750 -o root -g kmd /etc/kmd-hotspot/dstar-hosts
+install -d -m 0755 -o root -g root /opt/kmd-hotspot
+cp -a kmd templates static app.py requirements.txt /opt/kmd-hotspot/
+chown -R root:root /opt/kmd-hotspot
+python3 -m venv /opt/kmd-hotspot/.venv
+/opt/kmd-hotspot/.venv/bin/pip install --no-cache-dir -r /opt/kmd-hotspot/requirements.txt
+if [[ ! -f /var/lib/kmd-hotspot/session.key ]]; then
+  /opt/kmd-hotspot/.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))' > /var/lib/kmd-hotspot/session.key
+  chown kmd:kmd /var/lib/kmd-hotspot/session.key
+  chmod 0600 /var/lib/kmd-hotspot/session.key
+fi
+cat > /usr/local/sbin/kmd-radioctl <<'WRAPPER'
+#!/bin/sh
+cd /opt/kmd-hotspot || exit 1
+exec /opt/kmd-hotspot/.venv/bin/python -m kmd.radioctl "$@"
+WRAPPER
+chmod 0755 /usr/local/sbin/kmd-radioctl
+chown root:root /usr/local/sbin/kmd-radioctl
+cat > /etc/sudoers.d/kmd-hotspot <<'SUDOERS'
+Defaults:kmd env_reset
+kmd ALL=(root) NOPASSWD: /usr/local/sbin/kmd-radioctl
+SUDOERS
+chmod 0440 /etc/sudoers.d/kmd-hotspot
+visudo -cf /etc/sudoers.d/kmd-hotspot
+cp systemd/kmd-*.service /etc/systemd/system/
+cat > /etc/nginx/sites-available/kmd-hotspot <<'NGINX'
+server {
+    listen 80 default_server;
+    server_name kmdhotspot kmdhotspot.local pi-star pi-star.local _;
+    client_max_body_size 32k;
+    add_header X-Content-Type-Options nosniff always;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+NGINX
+rm -f /etc/nginx/sites-enabled/default
+ln -sfn /etc/nginx/sites-available/kmd-hotspot /etc/nginx/sites-enabled/kmd-hotspot
+nginx -t
+if [[ "${KMD_IMAGE_BUILD:-0}" == "1" ]]; then
+  echo kmdhotspot > /etc/hostname
+  sed -i "s/\bpi-star\b/kmdhotspot/g" /etc/hosts || true
+else
+  hostnamectl set-hostname kmdhotspot
+  sed -i "s/\bpi-star\b/kmdhotspot/g" /etc/hosts || true
+fi
+# Lower dashboard thread count on memory-constrained boards; RF services remain independent.
+if /opt/kmd-hotspot/.venv/bin/python -c 'from kmd.compat import host_profile; import sys; sys.exit(not host_profile()["legacy"])' ; then
+  install -d /etc/systemd/system/kmd-dashboard.service.d
+  cat > /etc/systemd/system/kmd-dashboard.service.d/legacy.conf <<'LEGACY'
+[Service]
+ExecStart=
+ExecStart=/opt/kmd-hotspot/.venv/bin/waitress-serve --threads=2 --host=127.0.0.1 --port=8080 app:app
+LEGACY
+else
+  rm -f /etc/systemd/system/kmd-dashboard.service.d/legacy.conf
+fi
+if [[ "${KMD_IMAGE_BUILD:-0}" == "1" ]]; then
+  systemctl enable avahi-daemon nginx kmd-dashboard.service
+else
+  systemctl daemon-reload
+  systemctl enable --now avahi-daemon nginx kmd-dashboard.service
+  systemctl reload nginx
+fi
+printf '\nKMD dashboard installed. Open http://kmdhotspot.local/ on your trusted LAN.\n'
+printf 'Initial username pi-star; initial password raspberry. CHANGE IT IMMEDIATELY.\n'
+printf 'Next: run sudo bash scripts/build-radio-stack.sh to build the upstream MMDVM programs.\n'
+printf 'Configure your callsign, modem port, registered DMR ID, network master credentials and talkgroup routes before Apply.\n'

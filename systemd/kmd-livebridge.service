@@ -1,0 +1,14 @@
+[Unit]
+Description=KMD authorized multi-network PCM bridge
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=kmd
+Group=kmd
+WorkingDirectory=/opt/kmd-hotspot
+ExecStart=/opt/kmd-hotspot/.venv/bin/python -m kmd.livebridge --authorized
+KillMode=control-group
+Restart=no
+UMask=0077
+[Install]
+WantedBy=multi-user.target

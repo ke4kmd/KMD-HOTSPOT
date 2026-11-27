@@ -1,0 +1,17 @@
+[Unit]
+Description=KMD DMRGateway multi-network router
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kmd
+Group=kmd
+WorkingDirectory=/var/lib/kmd-hotspot
+ExecStart=/usr/local/bin/DMRGateway /etc/kmd-hotspot/DMRGateway.ini
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

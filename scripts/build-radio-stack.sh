@@ -4,7 +4,7 @@ set -euo pipefail
 if (( EUID != 0 )); then echo 'Run with sudo' >&2; exit 1; fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y git build-essential libssl-dev
+apt-get install -y git build-essential libssl-dev nlohmann-json3-dev
 SRC=/usr/local/src/kmd-upstream
 mkdir -p "$SRC"
 # Pin these repositories to reviewed commits before deployment on production systems.

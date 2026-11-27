@@ -1,10 +1,16 @@
 name: Build KMD SD images
 on:
   workflow_dispatch:
+    inputs:
+      existing_run_id:
+        description: 'Optional successful build run ID to publish without rebuilding'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
   build:
+    if: ${{ inputs.existing_run_id == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -58,3 +64,63 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: ${{ always() && !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.existing_run_id != '')) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: ${{ inputs.existing_run_id || github.run_id }}
+      VERSION: v6.0.4
+    steps:
+      - name: Verify source build
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" --jq '.head_sha')
+          gh api --paginate "repos/$GH_REPO/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -es '([.[].jobs[] | select(.name | startswith("build (32,")) | .conclusion] == ["success"]) and ([.[].jobs[] | select(.name | startswith("build (64,")) | .conclusion] == ["success"])'
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_RUN }}
+          pattern: KMD-v6.0.4-*bit
+          path: packages
+      - name: Verify and stage release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release
+          for bits in 32 64; do
+            dir="packages/KMD-$VERSION-${bits}bit"
+            image="KMD-HOTSPOT-$VERSION-${bits}bit.img.xz"
+            (cd "$dir" && sha256sum -c SHA256SUMS.txt && xz -t "$image")
+            test "$(stat -c%s "$dir/$image")" -lt 2147483648
+            mv "$dir/$image" release/
+            cp "$dir/SHA256SUMS.txt" "release/SHA256SUMS-${bits}bit.txt"
+          done
+          cp packages/KMD-$VERSION-32bit/README.md packages/KMD-$VERSION-32bit/KMD-HOTSPOT-$VERSION-README.pdf packages/KMD-$VERSION-32bit/KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf release/
+      - name: Publish verified pre-release
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists; refusing to overwrite it."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" >/dev/null 2>&1; then
+            echo "Tag $VERSION already exists; refusing to publish against an unverified tag."
+            exit 1
+          fi
+          gh release create "$VERSION" --target "$SOURCE_SHA" --title "KMD HOTSPOT SOFTWARE $VERSION" --draft --prerelease --notes "Both automated SD image builds passed. Physical Raspberry Pi boot, modem and RF testing remain pending. Verify SHA-256 checksums before flashing."
+          gh release upload "$VERSION" release/*
+          gh release edit "$VERSION" --draft=false --prerelease

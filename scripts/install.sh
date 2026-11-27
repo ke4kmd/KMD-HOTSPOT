@@ -2,9 +2,14 @@
 set -euo pipefail
 if (( EUID != 0 )); then echo 'Run with sudo: sudo bash scripts/install.sh' >&2; exit 1; fi
 if [[ ! -f kmd/web.py ]]; then echo 'Run from the extracted KMD release directory' >&2; exit 1; fi
-if systemctl is-active --quiet mmdvmhost.service || systemctl is-active --quiet pistar-mmdvmhost.service; then
-  echo 'Existing Pi-Star/MMDVMHost appears active. Do not install a second controller on the same modem.' >&2
-  exit 1
+# A chrooted image build has no running target systemd; querying service state there
+# can return an error that incorrectly looks like an active MMDVM controller.
+# Keep the protection when installing on a live Raspberry Pi.
+if [[ "${KMD_IMAGE_BUILD:-0}" != "1" ]]; then
+  if systemctl is-active --quiet mmdvmhost.service || systemctl is-active --quiet pistar-mmdvmhost.service; then
+    echo 'Existing Pi-Star/MMDVMHost appears active. Do not install a second controller on the same modem.' >&2
+    exit 1
+  fi
 fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update

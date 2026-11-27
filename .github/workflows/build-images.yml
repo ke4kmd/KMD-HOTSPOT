@@ -41,9 +41,13 @@ jobs:
         run: |
           mkdir -p output
           sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-v6.0.4-${{ matrix.bits }}bit.img"
-          sudo chown -R "$USER" output
+          sudo chown -R "$(id -u):$(id -g)" output
           rm base.img
-          xz -T2 -3 output/*.img
+          for image in output/*.img; do
+            xz -T2 -3 -c "$image" > "$image.xz"
+            xz -t "$image.xz"
+            rm "$image"
+          done
           xz -t output/*.img.xz
           (cd output && sha256sum *.img.xz > SHA256SUMS.txt)
           cp README.md KMD-HOTSPOT-v6.0.4-README.pdf KMD-HOTSPOT-v6.0.4-COMPLETE-UPDATED-USER-MANUAL.pdf output/

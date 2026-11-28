@@ -109,10 +109,15 @@ jobs:
           cp packages/KMD-$VERSION-32bit/README.md packages/KMD-$VERSION-32bit/KMD-HOTSPOT-$VERSION-README.pdf packages/KMD-$VERSION-32bit/KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf release/
       - name: Publish verified pre-release
         env:
+          GH_TOKEN: ${{ secrets.KMD_RELEASE_TOKEN }}
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Configure the KMD_RELEASE_TOKEN repository secret before publishing."
+            exit 1
+          fi
           if gh release view "$VERSION" >/dev/null 2>&1; then
             echo "Release $VERSION already exists; refusing to overwrite it."
             exit 1

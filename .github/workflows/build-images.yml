@@ -2,16 +2,30 @@ name: Build KMD SD images
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: Software version (must match source and PDF filenames)
+        required: true
+        default: v6.0.4
+        type: string
+      public_approved:
+        description: Confirm security and redistribution review for this version; automatically publish after private release
+        type: boolean
+        default: false
       existing_run_id:
         description: 'Optional successful build run ID to publish without rebuilding'
         required: false
         type: string
 permissions:
   contents: read
+concurrency:
+  group: kmd-build-release
+  cancel-in-progress: false
 jobs:
   build:
     if: ${{ inputs.existing_run_id == '' }}
     runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ inputs.version }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -24,6 +38,11 @@ jobs:
             os: raspios_lite_arm64
     steps:
       - uses: actions/checkout@v4
+      - name: Validate version and documentation
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -s "KMD-HOTSPOT-$VERSION-README.pdf"
+          test -s "KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf"
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -46,7 +65,7 @@ jobs:
       - name: Provision and verify image
         run: |
           mkdir -p output
-          sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-v6.0.4-${{ matrix.bits }}bit.img"
+          sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${{ matrix.bits }}bit.img"
           sudo chown -R "$(id -u):$(id -g)" output
           rm base.img
           for image in output/*.img; do
@@ -56,10 +75,10 @@ jobs:
           done
           xz -t output/*.img.xz
           (cd output && sha256sum *.img.xz > SHA256SUMS.txt)
-          cp README.md KMD-HOTSPOT-v6.0.4-README.pdf KMD-HOTSPOT-v6.0.4-COMPLETE-UPDATED-USER-MANUAL.pdf output/
+          cp README.md KMD-HOTSPOT-$VERSION-README.pdf KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf output/
       - uses: actions/upload-artifact@v4
         with:
-          name: KMD-v6.0.4-${{ matrix.bits }}bit
+          name: KMD-${{ inputs.version }}-${{ matrix.bits }}bit
           path: output/
           compression-level: 0
           retention-days: 7
@@ -76,7 +95,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       SOURCE_RUN: ${{ inputs.existing_run_id || github.run_id }}
-      VERSION: v6.0.4
+      VERSION: ${{ inputs.version }}
     steps:
       - name: Verify source build
         id: source
@@ -84,6 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           sha=$(gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" --jq '.head_sha')
           gh api --paginate "repos/$GH_REPO/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -es '([.[].jobs[] | select(.name | startswith("build (32,")) | .conclusion] == ["success"]) and ([.[].jobs[] | select(.name | startswith("build (64,")) | .conclusion] == ["success"])'
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -91,7 +111,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ env.SOURCE_RUN }}
-          pattern: KMD-v6.0.4-*bit
+          pattern: KMD-${{ inputs.version }}-*bit
           path: packages
       - name: Verify and stage release assets
         shell: bash
@@ -129,3 +149,13 @@ jobs:
           gh release create "$VERSION" --target "$SOURCE_SHA" --title "KMD HOTSPOT SOFTWARE $VERSION" --draft --prerelease --notes "Both automated SD image builds passed. Physical Raspberry Pi boot, modem and RF testing remain pending. Verify SHA-256 checksums before flashing."
           gh release upload "$VERSION" release/*
           gh release edit "$VERSION" --draft=false --prerelease
+
+  public:
+    needs: publish
+    if: ${{ inputs.public_approved && needs.publish.result == 'success' }}
+    uses: ./.github/workflows/publish-public.yml
+    with:
+      version: ${{ inputs.version }}
+      approved: true
+    secrets:
+      KMD_PUBLIC_RELEASE_TOKEN: ${{ secrets.KMD_PUBLIC_RELEASE_TOKEN }}

@@ -1,5 +1,16 @@
 name: Publish KMD public downloads
 on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      approved:
+        required: true
+        type: boolean
+    secrets:
+      KMD_PUBLIC_RELEASE_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       version:

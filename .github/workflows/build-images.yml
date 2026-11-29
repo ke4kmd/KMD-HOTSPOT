@@ -8,7 +8,7 @@ on:
         default: v6.0.4
         type: string
       public_approved:
-        description: Confirm security and redistribution review for this version; automatically publish after private release
+        description: Confirm security, licensing, and physical flash/boot tests for the exact images; otherwise leave unchecked
         type: boolean
         default: false
       existing_run_id:
@@ -46,7 +46,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-user-static binfmt-support parted e2fsprogs xz-utils curl
+          sudo apt-get install -y qemu-user-static binfmt-support parted e2fsprogs dosfstools xz-utils curl
           sudo update-binfmts --enable
           sudo losetup -f
       - name: Download Raspberry Pi OS and expand root partition
@@ -63,15 +63,25 @@ jobs:
           sudo e2fsck -pf "${loop}p2" || test "$?" -eq 1
           sudo resize2fs "${loop}p2"
       - name: Provision and verify image
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p output
           sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${{ matrix.bits }}bit.img"
           sudo chown -R "$(id -u):$(id -g)" output
           rm base.img
           for image in output/*.img; do
+            sudo sfdisk --verify "$image"
+            test "$(( $(stat -c%s "$image") % 512 ))" -eq 0
+            raw_hash=$(sha256sum "$image" | cut -d' ' -f1)
             xz -T2 -3 -c "$image" > "$image.xz"
             xz -t "$image.xz"
-            rm "$image"
+            test "$(xz -dc "$image.xz" | sha256sum | cut -d' ' -f1)" = "$raw_hash"
+            # Simulate a disk write/readback using a separate regular file.
+            xz -dc "$image.xz" | dd of="$image.readback" bs=4M conv=fsync status=none
+            test "$(stat -c%s "$image.readback")" = "$(stat -c%s "$image")"
+            test "$(sha256sum "$image.readback" | cut -d' ' -f1)" = "$raw_hash"
+            rm "$image.readback" "$image"
           done
           xz -t output/*.img.xz
           (cd output && sha256sum *.img.xz > SHA256SUMS.txt)
@@ -152,7 +162,7 @@ jobs:
 
   public:
     needs: publish
-    if: ${{ inputs.public_approved && needs.publish.result == 'success' }}
+    if: ${{ false }}
     uses: ./.github/workflows/publish-public.yml
     with:
       version: ${{ inputs.version }}

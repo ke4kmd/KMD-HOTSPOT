@@ -1,0 +1,7 @@
+[Unit]
+Description=Periodic KMD diagnostics
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+[Install]
+WantedBy=timers.target

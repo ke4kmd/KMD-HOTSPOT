@@ -3,7 +3,8 @@
 import json, os, platform, sqlite3, subprocess, time, urllib.request
 from pathlib import Path
 ROOT=Path('/var/lib/kmd-diagnostics')
-UNITS=('kmd-dashboard.service','nginx.service','NetworkManager.service','kmd-wifi-fallback.service','mmdvmhost.service','dmrgateway.service','ysfgateway.service','p25gateway.service','nxdngateway.service')
+UNITS=('kmd-dashboard.service','nginx.service','NetworkManager.service','kmd-wifi-fallback.service','mmdvmhost.service','dmrgateway.service','ysfgateway.service','p25gateway.service','nxdngateway.service','kmd-audio.service','kmd-vocoder.service','alsa-restore.service','alsa-state.service')
+AUDIO_UNITS=('kmd-audio.service','kmd-vocoder.service','alsa-restore.service','alsa-state.service')
 def state(unit):
     p=subprocess.run(['systemctl','show',unit,'--property=LoadState,ActiveState,Result'],capture_output=True,text=True,timeout=5)
     return dict(line.split('=',1) for line in p.stdout.splitlines() if '=' in line)
@@ -24,7 +25,7 @@ def main():
             arch=platform.machine()
             if arch not in ('armv6l','armv7l','aarch64'): arch='other'
             key=unit+':'+result+':'+arch
-            payload=json.dumps({'schema':1,'unit':unit,'result':result,'architecture':arch,'version':'6.0.5','timestamp':now})
+            payload=json.dumps({'schema':1,'category':'audio' if unit in AUDIO_UNITS else 'service','unit':unit,'result':result,'architecture':arch,'version':'6.0.5','timestamp':now})
             db.execute('INSERT OR IGNORE INTO reports(fingerprint,payload,created) VALUES(?,?,?)',(key,payload,now))
         db.commit()
         endpoint=Path('/etc/kmd-hotspot/diagnostics-endpoint')

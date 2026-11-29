@@ -110,6 +110,26 @@ def parse_activity(lines, now=None, reference=None):
         record['signal_loss_db']=max(0,reference-r) if reference is not None and r is not None else None
     return list(entries.values())[-100:][::-1]
 
+
+def connection_metadata(record, events):
+    """Match only explicitly correlated provider events; never guess from ID."""
+    matches=[e for e in events if isinstance(e,dict) and record.get('last_transmit') and all(e.get(k)==record.get(k) for k in ('callsign','mode','talkgroup','last_transmit'))]
+    if len(matches)!=1: return
+    e=matches[0]
+    if e.get('source') not in ('TGIF','AmComm','BrandMeister','KMD'): return
+    kind=e.get('kind')
+    clients={'kmd':'KMD Hotspot','wpsd':'WPSD Hotspot','pi-star':'Pi-Star Hotspot','openspot':'openSPOT','mmdvm':'MMDVM Hotspot','qsoone':'QSOOne','voxdmr':'VoxDMR','droidstar':'DroidStar','dvswitch':'DVSwitch','bluedv':'BlueDV'}
+    if kind=='repeater':
+        call=str(e.get('repeater_callsign','')).upper()
+        if not re.fullmatch(r'[A-Z0-9]{3,12}(?:-R)?',call): return
+        label=call if call.endswith('-R') else call+'-R'
+    elif kind in ('hotspot','mobile','computer'):
+        label=clients.get(str(e.get('client','')).lower())
+        if not label: return
+    else: return
+    version=str(e.get('version',''))
+    record.update(device=label,connection_type=kind,connection_source=e['source'],connection_version=version if re.fullmatch(r'[A-Za-z0-9. _-]{1,32}',version) else '')
+
 def activity(reference=None):
     path=os.getenv('KMD_MONITOR_LOG','')
     if path:
@@ -125,5 +145,9 @@ def activity(reference=None):
             lines=p.stdout.splitlines() if p.returncode==0 else []
         except (OSError,subprocess.TimeoutExpired): lines=[]
         source='kmd-mmdvmhost journal'
-    return {'stations':parse_activity(lines,reference=reference),'source':source,
+    stations=parse_activity(lines,reference=reference)
+    for station in stations:
+        station['device']='Unknown'
+        station['connection_type']='unknown'
+    return {'stations':stations,'source':source,
             'warning':'Live status is inferred from recent timestamped logs and expires after 8 seconds; old stations retain their last reading. Possible doubling is inferred from overlapping log start events; it cannot prove simultaneous RF transmissions. Only locally observed activity is shown. Network-wide station rosters, device, names, flags and audio metering require provider APIs or audio instrumentation.'}

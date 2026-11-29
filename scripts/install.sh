@@ -48,6 +48,7 @@ chmod 0440 /etc/sudoers.d/kmd-hotspot
 visudo -cf /etc/sudoers.d/kmd-hotspot
 cp systemd/kmd-*.service systemd/kmd-*.timer /etc/systemd/system/
 install -m 0755 scripts/wifi-fallback.sh /usr/local/sbin/kmd-wifi-fallback
+install -m 0755 scripts/kmd-diagnostics.py /usr/local/sbin/kmd-diagnostics.py
 cat > /etc/nginx/sites-available/kmd-hotspot <<'NGINX'
 server {
     listen 80 default_server;
@@ -85,10 +86,10 @@ else
   rm -f /etc/systemd/system/kmd-dashboard.service.d/legacy.conf
 fi
 if [[ "${KMD_IMAGE_BUILD:-0}" == "1" ]]; then
-  systemctl enable NetworkManager avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer
+  systemctl enable NetworkManager avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer kmd-diagnostics.timer
 else
   systemctl daemon-reload
-  systemctl enable --now avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer
+  systemctl enable --now avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer kmd-diagnostics.timer
   systemctl reload nginx
 fi
 printf '\nKMD dashboard installed. Open http://kmdhotspot.local/ on your trusted LAN.\n'

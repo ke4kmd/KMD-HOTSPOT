@@ -84,3 +84,5 @@ body,body *:not(svg):not(path):not(circle):not(rect){color:#000!important;text-s
 #globalView #globalStatus {margin:16px 0 20px;line-height:1.5} 
 #globalView #globalSend {margin-bottom:18px} 
 @media(max-width:600px){#globalView > h2 {margin-left:-14px;margin-right:-14px;padding:10px 14px}#globalView .global-stations-table{min-width:560px}}
+
+.station-dialog{background:#30343b;color:#f1f5f9;border:1px solid #00bfff;border-radius:12px;padding:20px;width:min(560px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box}.station-dialog::backdrop{background:#0009}.station-dialog h2,.station-dialog h3,.station-dialog a{color:#00c3ff}.station-dialog dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.station-dialog dd{margin:0;overflow-wrap:anywhere}.station-dialog dt{color:#cbd5e1}.station-dialog .station-close{float:right}.station-dialog>a{display:block;margin:12px 0}

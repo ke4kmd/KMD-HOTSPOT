@@ -13,7 +13,7 @@ if [[ "${KMD_IMAGE_BUILD:-0}" != "1" ]]; then
 fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y python3 python3-venv python3-pip nginx avahi-daemon alsa-utils sudo espeak ffmpeg iproute2
+apt-get install -y python3 python3-venv python3-pip nginx avahi-daemon alsa-utils sudo espeak ffmpeg iproute2 network-manager dnsmasq-base
 if ! python3 -c 'import sys; sys.exit(sys.version_info < (3,9))'; then
   echo 'Python 3.9+ required. Use a supported 32-bit Raspberry Pi OS on older ARM boards.' >&2; exit 1
 fi
@@ -46,7 +46,8 @@ kmd ALL=(root) NOPASSWD: /usr/local/sbin/kmd-radioctl
 SUDOERS
 chmod 0440 /etc/sudoers.d/kmd-hotspot
 visudo -cf /etc/sudoers.d/kmd-hotspot
-cp systemd/kmd-*.service /etc/systemd/system/
+cp systemd/kmd-*.service systemd/kmd-*.timer /etc/systemd/system/
+install -m 0755 scripts/wifi-fallback.sh /usr/local/sbin/kmd-wifi-fallback
 cat > /etc/nginx/sites-available/kmd-hotspot <<'NGINX'
 server {
     listen 80 default_server;
@@ -84,10 +85,10 @@ else
   rm -f /etc/systemd/system/kmd-dashboard.service.d/legacy.conf
 fi
 if [[ "${KMD_IMAGE_BUILD:-0}" == "1" ]]; then
-  systemctl enable avahi-daemon nginx kmd-dashboard.service
+  systemctl enable NetworkManager avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer
 else
   systemctl daemon-reload
-  systemctl enable --now avahi-daemon nginx kmd-dashboard.service
+  systemctl enable --now avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer
   systemctl reload nginx
 fi
 printf '\nKMD dashboard installed. Open http://kmdhotspot.local/ on your trusted LAN.\n'

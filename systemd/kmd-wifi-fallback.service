@@ -1,0 +1,9 @@
+[Unit]
+Description=KMD fallback Wi-Fi access point
+After=NetworkManager.service
+Requires=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kmd-wifi-fallback
+TimeoutStartSec=100

@@ -1,0 +1,12 @@
+[Unit]
+Description=Opt-in KMD diagnostic collector
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/kmd-diagnostics.py
+StateDirectory=kmd-diagnostics
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+TimeoutStartSec=120

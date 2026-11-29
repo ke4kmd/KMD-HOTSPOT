@@ -9,7 +9,7 @@ for c in losetup mount umount chroot findmnt blkid realpath df stat cp awk sync;
 SRC="$(realpath "$1")"; DST="$(realpath -m "$2")"
 [[ -f "$SRC" && "$SRC" != "$DST" ]] || { echo 'Missing source image or identical paths' >&2; exit 1; }
 BASE="$(cd "$(dirname "$0")/.." && pwd)"
-TMP="$(mktemp -d)"; LOOP=''; MOUNTS=()
+TMP="$(mktemp -d)"; LOOP=''; MOUNTS=(); SUCCESS=0
 cleanup(){ set +e; for ((i=${#MOUNTS[@]}-1;i>=0;i--)); do umount -R "${MOUNTS[i]}"; done; [[ -z "$LOOP" ]] || losetup -d "$LOOP"; rm -rf "$TMP"; if (( SUCCESS != 1 )); then rm -f -- "$DST"; fi; }
 trap cleanup EXIT
 cp --reflink=auto -- "$SRC" "$DST"
@@ -68,6 +68,19 @@ for f in "$TMP/root/etc/systemd/system/kmd-dashboard.service" "$TMP/root/opt/kmd
 done
 mkdir -p "$TMP/root/var/lib/kmd-hotspot"; touch "$TMP/root/var/lib/kmd-hotspot/image-preinstalled"
 rm -rf "$TMP/root/opt/kmd-build"
+sync
+# Finalize explicitly; any failure prevents publication.
+for ((i=${#MOUNTS[@]}-1;i>=0;i--)); do
+  umount "${MOUNTS[i]}"
+done
+MOUNTS=()
+e2fsck -f -p "${LOOP}p2" || test "$?" -eq 1
+e2fsck -f -n "${LOOP}p2"
+fsck.fat -n "${LOOP}p1"
+blockdev --flushbufs "$LOOP"
+losetup -d "$LOOP"
+udevadm settle
+test -z "$(losetup -j "$DST")"
 sync
 SUCCESS=1
 # Explicitly mark image as provisioned but not hardware-certified.

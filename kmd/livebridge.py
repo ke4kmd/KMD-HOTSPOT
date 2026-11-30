@@ -34,9 +34,13 @@ def run(rows,registry):
     profile=enhancement.get('profile','original') if isinstance(enhancement,dict) else 'original'
     # Local PCM adapter streams only. Encrypted or digital frames are never decoded here.
     pcm=VoiceProcessor(rate=8000,profile=profile)
+    pcm_frames=pcm_bypassed=0
+    pcm_budget_ms=8.0
     from .config import atomic_json
     def status(state):
-        atomic_json(STATUS,{'state':state,'updated':time.time(),'endpoints':[{'profile':n,'port':p,'process_running':c.poll() is None} for (n,p,_),c in zip(specs,children)]})
+        nonlocal pcm_frames,pcm_bypassed
+        atomic_json(STATUS,{'state':state,'updated':time.time(),'endpoints':[{'profile':n,'port':p,'process_running':c.poll() is None} for (n,p,_),c in zip(specs,children)],
+                            'pcm_enhancement':{'profile':profile,'enhanced_frames':pcm_frames,'bypassed_frames':pcm_bypassed}}))
     try:
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
             s.bind(('127.0.0.1',registry['listen'])); s.settimeout(.01)
@@ -57,15 +61,21 @@ def run(rows,registry):
                     if port==weather: continue
                     out=frame
                     if profile!='original' and len(frame)==320:
+                        started=time.monotonic()
                         try:
                             samples=array('h'); samples.frombytes(frame)
                             if sys.byteorder!='little': samples.byteswap()
                             processed=pcm.process(samples)
                             if sys.byteorder!='little': processed.byteswap()
                             candidate=processed.tobytes()
-                            if len(candidate)==320: out=candidate
+                            if len(candidate)==320 and (time.monotonic()-started)*1000 <= pcm_budget_ms:
+                                out=candidate
+                                pcm_frames+=1
+                            else:
+                                pcm_bypassed+=1
                         except (ValueError,OverflowError):
                             out=frame
+                            pcm_bypassed+=1
                     s.sendto(out,('127.0.0.1',port))
     finally:
         if announcer: announcer.close()

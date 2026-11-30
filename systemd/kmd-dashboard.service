@@ -8,6 +8,7 @@ Type=simple
 User=kmd
 Group=kmd
 WorkingDirectory=/opt/kmd-hotspot
+ExecStartPre=/opt/kmd-hotspot/.venv/bin/python -c 'import os,secrets; from pathlib import Path; p=Path("/var/lib/kmd-hotspot/session.key"); p.exists() or p.write_text(secrets.token_hex(32))'
 ExecStart=/opt/kmd-hotspot/.venv/bin/waitress-serve --host=127.0.0.1 --port=8080 app:app
 Restart=on-failure
 RestartSec=3

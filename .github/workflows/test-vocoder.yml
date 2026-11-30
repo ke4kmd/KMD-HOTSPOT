@@ -31,4 +31,6 @@ jobs:
       - name: Syntax check
         run: python -m compileall -q kmd tests
       - name: PCM and vocoder contract tests
-        run: python -m unittest -v tests.test_vocoder_backend tests.test_vocoder_pipeline tests.test_audio_enhancement
+        run: |
+          python -m unittest discover -v -s tests -p 'test_vocoder_*.py'
+          python -m unittest discover -v -s tests -p 'test_audio_enhancement.py'

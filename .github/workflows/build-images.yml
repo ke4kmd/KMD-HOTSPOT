@@ -1,5 +1,8 @@
 name: Build KMD SD images
 on:
+  push:
+    branches: [main]
+    paths: ['release.json']
   workflow_dispatch:
     inputs:
       version:
@@ -21,11 +24,43 @@ concurrency:
   group: kmd-build-release
   cancel-in-progress: false
 jobs:
+  release_config:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.config.outputs.version }}
+      approved: ${{ steps.config.outputs.approved }}
+      existing_run_id: ${{ steps.config.outputs.existing_run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve release configuration
+        id: config
+        env:
+          EVENT: ${{ github.event_name }}
+          MANUAL_VERSION: ${{ inputs.version }}
+          MANUAL_APPROVED: ${{ inputs.public_approved }}
+          MANUAL_RUN: ${{ inputs.existing_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == push ]]; then
+            version=$(jq -er '.version | strings' release.json)
+            approved=$(jq -r '.public_approved | if type == "boolean" then . else error("approval must be boolean") end' release.json)
+            existing_run_id=''
+          else
+            version="$MANUAL_VERSION"
+            approved="${MANUAL_APPROVED:-false}"
+            existing_run_id="$MANUAL_RUN"
+          fi
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$approved" == true || "$approved" == false ]]
+          [[ -z "$existing_run_id" || "$existing_run_id" =~ ^[0-9]+$ ]]
+          printf 'version=%s\napproved=%s\nexisting_run_id=%s\n' "$version" "$approved" "$existing_run_id" >> "$GITHUB_OUTPUT"
   build:
-    if: ${{ inputs.existing_run_id == '' }}
+    needs: release_config
+    if: ${{ needs.release_config.outputs.existing_run_id == '' }}
     runs-on: ubuntu-24.04
     env:
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ needs.release_config.outputs.version }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -95,15 +130,15 @@ jobs:
           cp README.md KMD-HOTSPOT-$VERSION-README.pdf KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf output/
       - uses: actions/upload-artifact@v4
         with:
-          name: KMD-${{ inputs.version }}-${{ matrix.bits }}bit
+          name: KMD-${{ needs.release_config.outputs.version }}-${{ matrix.bits }}bit
           path: output/
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
 
   publish:
-    needs: build
-    if: ${{ always() && !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.existing_run_id != '')) }}
+    needs: [release_config, build]
+    if: ${{ always() && !cancelled() && needs.release_config.result == 'success' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.release_config.outputs.existing_run_id != '')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -111,8 +146,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SOURCE_RUN: ${{ inputs.existing_run_id || github.run_id }}
-      VERSION: ${{ inputs.version }}
+      SOURCE_RUN: ${{ needs.release_config.outputs.existing_run_id || github.run_id }}
+      VERSION: ${{ needs.release_config.outputs.version }}
     steps:
       - name: Verify source build
         id: source
@@ -128,7 +163,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ env.SOURCE_RUN }}
-          pattern: KMD-${{ inputs.version }}-*bit
+          pattern: KMD-${{ needs.release_config.outputs.version }}-*bit
           path: packages
       - name: Verify and stage release assets
         shell: bash
@@ -168,11 +203,11 @@ jobs:
           gh release edit "$VERSION" --draft=false --prerelease
 
   public:
-    needs: publish
-    if: ${{ needs.publish.result == 'success' && inputs.public_approved }}
+    needs: [release_config, publish]
+    if: ${{ needs.publish.result == 'success' && needs.release_config.outputs.approved == 'true' }}
     uses: ./.github/workflows/publish-public.yml
     with:
-      version: ${{ inputs.version }}
-      approved: ${{ inputs.public_approved }}
+      version: ${{ needs.release_config.outputs.version }}
+      approved: ${{ needs.release_config.outputs.approved == 'true' }}
     secrets:
       KMD_PUBLIC_RELEASE_TOKEN: ${{ secrets.KMD_PUBLIC_RELEASE_TOKEN }}

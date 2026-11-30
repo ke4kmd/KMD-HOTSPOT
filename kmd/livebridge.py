@@ -2,6 +2,9 @@
 import json, os, re, socket, subprocess, time
 from pathlib import Path
 from .multicast import destinations, Fanout
+from array import array
+import sys
+from .audio_enhancement import VoiceProcessor
 
 REGISTRY=Path('/etc/kmd-hotspot/voice-adapters.json')
 STATUS=Path('/var/lib/kmd-hotspot/livebridge-status.json')
@@ -27,6 +30,10 @@ def plan(rows, registry):
 
 def run(rows,registry):
     specs=plan(rows,registry); children=[]; announcer=None
+    enhancement=registry.get('pcm_enhancement',{})
+    profile=enhancement.get('profile','original') if isinstance(enhancement,dict) else 'original'
+    # Local PCM adapter streams only. Encrypted or digital frames are never decoded here.
+    pcm=VoiceProcessor(rate=8000,profile=profile)
     from .config import atomic_json
     def status(state):
         atomic_json(STATUS,{'state':state,'updated':time.time(),'endpoints':[{'profile':n,'port':p,'process_running':c.poll() is None} for (n,p,_),c in zip(specs,children)]})
@@ -46,8 +53,20 @@ def run(rows,registry):
                 try: data,addr=s.recvfrom(2048)
                 except socket.timeout: continue
                 if addr[1] in f.ports and len(data)==320: announcer.activity(time.monotonic())
-                for port,frame in f.route(addr[1],data,time.monotonic()): 
-                    if port!=weather: s.sendto(frame,('127.0.0.1',port))
+                for port,frame in f.route(addr[1],data,time.monotonic()):
+                    if port==weather: continue
+                    out=frame
+                    if profile!='original' and len(frame)==320:
+                        try:
+                            samples=array('h'); samples.frombytes(frame)
+                            if sys.byteorder!='little': samples.byteswap()
+                            processed=pcm.process(samples)
+                            if sys.byteorder!='little': processed.byteswap()
+                            candidate=processed.tobytes()
+                            if len(candidate)==320: out=candidate
+                        except (ValueError,OverflowError):
+                            out=frame
+                    s.sendto(out,('127.0.0.1',port))
     finally:
         if announcer: announcer.close()
         for c in children:

@@ -5,10 +5,10 @@ on:
       version:
         description: Software version (must match source and PDF filenames)
         required: true
-        default: v6.0.4
+        default: v6.0.5
         type: string
       public_approved:
-        description: Confirm security, licensing, and physical flash/boot tests for the exact images; otherwise leave unchecked
+        description: Approve security and redistribution licensing review for public beta; physical testing may be performed by community testers
         type: boolean
         default: false
       existing_run_id:
@@ -156,16 +156,16 @@ jobs:
             echo "Tag $VERSION already exists; refusing to publish against an unverified tag."
             exit 1
           fi
-          gh release create "$VERSION" --target "$SOURCE_SHA" --title "KMD HOTSPOT SOFTWARE $VERSION" --draft --prerelease --notes "Both automated SD image builds passed. Physical Raspberry Pi boot, modem and RF testing remain pending. Verify SHA-256 checksums before flashing."
+          gh release create "$VERSION" --target "$SOURCE_SHA" --title "KMD HOTSPOT SOFTWARE $VERSION — Public Beta" --draft --prerelease --notes "Both automated SD image builds passed. Physical Raspberry Pi boot, modem and RF testing remain pending. Verify SHA-256 checksums before flashing."
           gh release upload "$VERSION" release/*
           gh release edit "$VERSION" --draft=false --prerelease
 
   public:
     needs: publish
-    if: ${{ false }}
+    if: ${{ needs.publish.result == 'success' && inputs.public_approved }}
     uses: ./.github/workflows/publish-public.yml
     with:
       version: ${{ inputs.version }}
-      approved: true
+      approved: ${{ inputs.public_approved }}
     secrets:
       KMD_PUBLIC_RELEASE_TOKEN: ${{ secrets.KMD_PUBLIC_RELEASE_TOKEN }}

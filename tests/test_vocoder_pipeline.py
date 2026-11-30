@@ -33,3 +33,16 @@ class PipelineTests(unittest.TestCase):
     def test_wrong_length(self):
         p=VoicePipeline(MockCodec(),'professional',frame_bytes=9)
         self.assertEqual(p.process(b'abc',clear_voice=True),b'abc')
+
+    def test_processing_deadline_fallback(self):
+        from unittest.mock import patch
+        p=VoicePipeline(MockCodec(),'professional',frame_bytes=9,budget_ms=2)
+        with patch('kmd.vocoder_pipeline.time.monotonic',side_effect=[1.0,1.1]):
+            result=p.process(b'abcdefghi',clear_voice=True)
+        self.assertEqual(result,b'abcdefghi')
+        self.assertFalse(p.enabled)
+        self.assertEqual(p.deadline_misses,1)
+        self.assertEqual(p.enhanced,0)
+    def test_no_codec(self):
+        p=VoicePipeline(None,'professional',frame_bytes=9)
+        self.assertEqual(p.process(b'abcdefghi',clear_voice=True),b'abcdefghi')

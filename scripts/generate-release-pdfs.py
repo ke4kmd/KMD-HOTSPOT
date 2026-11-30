@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Build release PDFs; historical illustrations are not current screenshots."""
+import re
+import sys
+from pathlib import Path
+from xml.sax.saxutils import escape
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib import colors
+from pypdf import PdfReader, PdfWriter
+
+root = Path(__file__).resolve().parents[1]
+version = sys.argv[1]
+if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
+    raise SystemExit("Invalid version")
+readme = root / "README.md"
+if version not in readme.read_text(encoding="utf-8"):
+    raise SystemExit("Update README.md for requested version first")
+base = root / "KMD-HOTSPOT-v6.0.4-COMPLETE-UPDATED-USER-MANUAL.pdf"
+history = root / "KMD-HOTSPOT-v6.0.4-README.pdf"
+styles = getSampleStyleSheet()
+styles["Heading1"].textColor = colors.HexColor("#13577b")
+styles["BodyText"].fontSize = 9
+styles["BodyText"].leading = 13
+
+def build(suffix, title, sources, appendix):
+    out = root / f"KMD-HOTSPOT-{version}-{suffix}.pdf"
+    tmp = out.with_suffix(".front.pdf")
+    story = [Paragraph(f"KMD HOTSPOT SOFTWARE {version}", styles["Title"]),
+             Paragraph(title, styles["Heading1"]),
+             Paragraph("Beta documentation. Physical boot and RF testing are not certified. Historical appendix retains original version labels and illustrations; current release notes take precedence.", styles["BodyText"])]
+    for source in sources:
+        story.extend([PageBreak(), Paragraph(escape(source.name), styles["Heading1"])])
+        for line in source.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                story.append(Spacer(1, 5))
+                continue
+            heading = line.startswith("#")
+            story.append(Paragraph(escape(line.lstrip("# ").strip() if heading else line), styles["Heading2" if heading else "BodyText"]))
+    def footer(canvas, doc):
+        canvas.setFont("Helvetica", 8)
+        canvas.drawString(45, 30, f"KMD {version} | Release documentation")
+        canvas.drawRightString(doc.pagesize[0]-45, 30, str(doc.page))
+    SimpleDocTemplate(str(tmp), leftMargin=45, rightMargin=45, topMargin=45, bottomMargin=48).build(story, onFirstPage=footer, onLaterPages=footer)
+    writer = PdfWriter()
+    writer.append(str(tmp))
+    writer.append(str(appendix))
+    writer.add_metadata({"/Title": f"KMD {version} {title}"})
+    with out.open("wb") as stream:
+        writer.write(stream)
+    tmp.unlink()
+    if len(PdfReader(str(out)).pages) < 2:
+        raise RuntimeError("PDF validation failed")
+
+docs = sorted((root / "docs").glob("*.md"))
+build("README", "Cumulative README", [readme], history)
+build("COMPLETE-UPDATED-USER-MANUAL", "User manual and current technical updates", [readme] + docs, base)

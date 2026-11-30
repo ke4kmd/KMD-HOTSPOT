@@ -47,6 +47,9 @@ class BackendTests(unittest.TestCase):
         self.assertIsNone(optional_backend(None))
         self.assertIsNone(optional_backend({'kind':'off'}))
         self.assertIsNone(optional_backend({'kind':'software','socket_path':'relative','codec':'ambe2','frame_bytes':9}))
+    def test_invalid_deadline(self):
+        with self.assertRaisesRegex(ValueError, 'Invalid deadline'):
+            PersistentCodec('/run/kmd/codec.sock','ambe2','software',9,timeout=.1)
     def test_transport_roundtrip(self):
         server=CodecServer()
         try:
@@ -56,7 +59,7 @@ class BackendTests(unittest.TestCase):
                 stat_mock.return_value.st_mode=statmod.S_IFSOCK|0o600
                 stat_mock.return_value.st_uid=0
                 # The path is still real so socket connect is exercised.
-                backend=PersistentCodec(server.path,'ambe2','software',9,timeout=.1)
+                backend=PersistentCodec(server.path,'ambe2','software',9,timeout=.03)
             try:
                 self.assertEqual(backend.decode(b'123456789'),array('h',[0]*160))
                 self.assertEqual(backend.encode(array('h',[0]*160)),b'123456789')

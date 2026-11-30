@@ -67,6 +67,8 @@ for f in "$TMP/root/etc/systemd/system/kmd-dashboard.service" "$TMP/root/opt/kmd
   [[ -f "$f" ]] || { echo "Missing installed component: $f" >&2; exit 1; }
 done
 mkdir -p "$TMP/root/var/lib/kmd-hotspot"; touch "$TMP/root/var/lib/kmd-hotspot/image-preinstalled"
+# Remove cloned session secret before distribution.
+rm -f "$TMP/root/var/lib/kmd-hotspot/session.key"
 rm -rf "$TMP/root/opt/kmd-build"
 sync
 # Finalize explicitly; any failure prevents publication.

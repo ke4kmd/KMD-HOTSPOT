@@ -40,7 +40,7 @@ def run(rows,registry):
     def status(state):
         nonlocal pcm_frames,pcm_bypassed
         atomic_json(STATUS,{'state':state,'updated':time.time(),'endpoints':[{'profile':n,'port':p,'process_running':c.poll() is None} for (n,p,_),c in zip(specs,children)],
-                            'pcm_enhancement':{'profile':profile,'enhanced_frames':pcm_frames,'bypassed_frames':pcm_bypassed}}))
+                            'pcm_enhancement':{'profile':profile,'enhanced_frames':pcm_frames,'bypassed_frames':pcm_bypassed}})
     try:
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
             s.bind(('127.0.0.1',registry['listen'])); s.settimeout(.01)

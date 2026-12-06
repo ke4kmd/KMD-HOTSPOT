@@ -1,69 +1,12 @@
-name: Publish KMD public downloads
+name: Retired cross-repository publisher
 on:
-  workflow_call:
-    inputs:
-      version:
-        required: true
-        type: string
-      approved:
-        required: true
-        type: boolean
-    secrets:
-      KMD_PUBLIC_RELEASE_TOKEN:
-        required: true
   workflow_dispatch:
-    inputs:
-      version:
-        description: Private release tag
-        required: true
-        default: v6.0.6
-        type: string
-      approved:
-        description: Confirm image security and redistribution licensing review completed
-        required: true
-        default: false
-        type: boolean
 permissions:
   contents: read
-concurrency:
-  group: kmd-public-release
-  cancel-in-progress: false
 jobs:
-  publish:
-    if: ${{ inputs.approved }}
+  retired:
     runs-on: ubuntu-24.04
-    env:
-      VERSION: ${{ inputs.version }}
-      SOURCE: ke4kmd/KMD-HOTSPOT
-      DEST: ke4kmd/KMD-HOTSPOT-RELEASES
     steps:
-      - name: Download and verify private release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          mkdir release
-          gh release download "$VERSION" --repo "$SOURCE" --dir release --pattern "KMD-HOTSPOT-$VERSION-32bit.img.xz" --pattern "KMD-HOTSPOT-$VERSION-64bit.img.xz" --pattern "KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf" --pattern "KMD-HOTSPOT-$VERSION-README.pdf" --pattern README.md --pattern SHA256SUMS-32bit.txt --pattern SHA256SUMS-64bit.txt
-          cd release
-          for bits in 32 64; do
-            image="KMD-HOTSPOT-$VERSION-${bits}bit.img.xz"
-            sha256sum -c "SHA256SUMS-${bits}bit.txt"
-            xz -t "$image"
-          done
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 7
-      - name: Publish public pre-release
-        env:
-          GH_TOKEN: ${{ secrets.KMD_PUBLIC_RELEASE_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$GH_TOKEN"
-          if gh release view "$VERSION" --repo "$DEST" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite."
-            exit 1
-          fi
-          gh release create "$VERSION" --repo "$DEST" --target main --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION — Public Beta" --notes "Verified compressed 32-bit and 64-bit Raspberry Pi images, manuals and checksums. Community testing release: physical flashing, boot, Wi-Fi and RF testing remain pending. Features under development may be incomplete. Back up your existing SD card and report issues through the public repository."
-          gh release upload "$VERSION" --repo "$DEST" release/*
-          gh release edit "$VERSION" --repo "$DEST" --draft=false --prerelease
+      - run: |
+          echo "Retired. Use Build KMD SD images in the main public repository."
+          exit 1

@@ -45,6 +45,7 @@ jobs:
           fi
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$approved" == true || "$approved" == false ]]
+          test "$version" = "$(jq -er '.version' release.json)"
           # Never run candidate builds on a public repository before explicit review.
           if [[ "${{ github.event.repository.private }}" != true ]]; then
             echo "::error::Public repository builds require the reviewed single-repository workflow."
@@ -153,6 +154,7 @@ jobs:
       - name: Stage verified assets in private draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           BITS: ${{ matrix.bits }}
         shell: bash
         run: |
@@ -173,6 +175,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.release_config.outputs.version }}
     steps:
       - name: Verify both private draft candidates and publish private beta
@@ -203,7 +206,7 @@ jobs:
 
   public:
     needs: [release_config, publish]
-    if: ${{ needs.publish.result == 'success' && needs.release_config.outputs.approved == 'true' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.publish.result == 'success' && needs.release_config.outputs.approved == 'true' }}
     uses: ./.github/workflows/publish-public.yml
     with:
       version: ${{ needs.release_config.outputs.version }}

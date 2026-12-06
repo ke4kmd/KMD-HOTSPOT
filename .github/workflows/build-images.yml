@@ -53,6 +53,14 @@ jobs:
           fi
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$approved" == true || "$approved" == false ]]
+          # Never run candidate builds on a public repository before explicit review.
+          if [[ "${{ github.event.repository.private }}" != true ]]; then
+            echo "::error::Public repository builds require the reviewed single-repository workflow."
+            exit 1
+          fi
+          if [[ "$approved" == true ]]; then
+            jq -e '.public_approved == true' release.json >/dev/null
+          fi
           [[ -z "$existing_run_id" || "$existing_run_id" =~ ^[0-9]+$ ]]
           printf 'version=%s\napproved=%s\nexisting_run_id=%s\n' "$version" "$approved" "$existing_run_id" >> "$GITHUB_OUTPUT"
   tests:
@@ -155,7 +163,7 @@ jobs:
           name: KMD-${{ needs.release_config.outputs.version }}-${{ matrix.bits }}bit
           path: output/
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
 
   publish:

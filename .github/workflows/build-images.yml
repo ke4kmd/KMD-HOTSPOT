@@ -14,10 +14,6 @@ on:
         description: Approve security and redistribution licensing review for public beta; physical testing may be performed by community testers
         type: boolean
         default: false
-      existing_run_id:
-        description: 'Optional successful build run ID to publish without rebuilding'
-        required: false
-        type: string
 permissions:
   contents: read
 concurrency:
@@ -29,7 +25,6 @@ jobs:
     outputs:
       version: ${{ steps.config.outputs.version }}
       approved: ${{ steps.config.outputs.approved }}
-      existing_run_id: ${{ steps.config.outputs.existing_run_id }}
     steps:
       - uses: actions/checkout@v4
       - name: Resolve release configuration
@@ -38,18 +33,15 @@ jobs:
           EVENT: ${{ github.event_name }}
           MANUAL_VERSION: ${{ inputs.version }}
           MANUAL_APPROVED: ${{ inputs.public_approved }}
-          MANUAL_RUN: ${{ inputs.existing_run_id }}
         shell: bash
         run: |
           set -euo pipefail
           if [[ "$EVENT" == push ]]; then
             version=$(jq -er '.version | strings' release.json)
             approved=$(jq -r '.public_approved | if type == "boolean" then . else error("approval must be boolean") end' release.json)
-            existing_run_id=''
           else
             version="$MANUAL_VERSION"
             approved="${MANUAL_APPROVED:-false}"
-            existing_run_id="$MANUAL_RUN"
           fi
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$approved" == true || "$approved" == false ]]
@@ -61,8 +53,7 @@ jobs:
           if [[ "$approved" == true ]]; then
             jq -e '.public_approved == true' release.json >/dev/null
           fi
-          [[ -z "$existing_run_id" || "$existing_run_id" =~ ^[0-9]+$ ]]
-          printf 'version=%s\napproved=%s\nexisting_run_id=%s\n' "$version" "$approved" "$existing_run_id" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\napproved=%s\n' "$version" "$approved" >> "$GITHUB_OUTPUT"
   tests:
     runs-on: ubuntu-24.04
     strategy:
@@ -87,7 +78,8 @@ jobs:
           node tests/appearance-browser.cjs
   build:
     needs: [release_config, tests]
-    if: ${{ needs.release_config.outputs.existing_run_id == '' }}
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.release_config.outputs.version }}
@@ -158,80 +150,56 @@ jobs:
           xz -t output/*.img.xz
           (cd output && sha256sum *.img.xz > SHA256SUMS.txt)
           cp README.md KMD-HOTSPOT-$VERSION-README.pdf KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf output/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: KMD-${{ needs.release_config.outputs.version }}-${{ matrix.bits }}bit
-          path: output/
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: error
+      - name: Stage verified assets in private draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BITS: ${{ matrix.bits }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${{ github.event.repository.private }}" = true
+          image="KMD-HOTSPOT-$VERSION-${BITS}bit.img.xz"
+          (cd output && sha256sum -c SHA256SUMS.txt && xz -t "$image")
+          test "$(stat -c%s "output/$image")" -lt 2147483648
+          tag="$VERSION-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${BITS}bit"
+          mv output/SHA256SUMS.txt "output/SHA256SUMS-${BITS}bit.txt"
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "$tag" --notes "Private staging only; not approved for distribution."
+          gh release upload "$tag" "output/$image" "output/SHA256SUMS-${BITS}bit.txt" output/README.md "output/KMD-HOTSPOT-$VERSION-README.pdf" "output/KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf"
 
   publish:
     needs: [release_config, tests, build]
-    if: ${{ always() && !cancelled() && needs.release_config.result == 'success' && needs.tests.result == 'success' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.release_config.outputs.existing_run_id != '')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      SOURCE_RUN: ${{ needs.release_config.outputs.existing_run_id || github.run_id }}
       VERSION: ${{ needs.release_config.outputs.version }}
     steps:
-      - name: Verify source build
-        id: source
+      - name: Verify both private draft candidates and publish private beta
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
-          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          sha=$(gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" --jq '.head_sha')
-          gh api --paginate "repos/$GH_REPO/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -es '([.[].jobs[] | select(.name | startswith("build (32,")) | .conclusion] == ["success"]) and ([.[].jobs[] | select(.name | startswith("build (64,")) | .conclusion] == ["success"])'
-          gh api --paginate "repos/$GH_REPO/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -es '([.[].jobs[] | select(.name | startswith("tests (")) | .conclusion] | length == 2 and all(. == "success"))'
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ env.SOURCE_RUN }}
-          pattern: KMD-${{ needs.release_config.outputs.version }}-*bit
-          path: packages
-      - name: Verify and stage release assets
-        shell: bash
-        run: |
-          set -euo pipefail
+          test "${{ github.event.repository.private }}" = true
           mkdir release
           for bits in 32 64; do
-            dir="packages/KMD-$VERSION-${bits}bit"
+            tag="$VERSION-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${bits}bit"
+            mkdir "$bits"
+            gh release view "$tag" --json isDraft,targetCommitish --jq '.isDraft and (.targetCommitish == env.GITHUB_SHA)' | grep -qx true
+            gh release download "$tag" --dir "$bits" --pattern '*'
             image="KMD-HOTSPOT-$VERSION-${bits}bit.img.xz"
-            (cd "$dir" && sha256sum -c SHA256SUMS.txt && xz -t "$image")
-            test "$(stat -c%s "$dir/$image")" -lt 2147483648
-            mv "$dir/$image" release/
-            cp "$dir/SHA256SUMS.txt" "release/SHA256SUMS-${bits}bit.txt"
+            (cd "$bits" && sha256sum -c "SHA256SUMS-${bits}bit.txt" && xz -t "$image")
+            mv "$bits/$image" "$bits/SHA256SUMS-${bits}bit.txt" release/
           done
-          cp packages/KMD-$VERSION-32bit/README.md packages/KMD-$VERSION-32bit/KMD-HOTSPOT-$VERSION-README.pdf packages/KMD-$VERSION-32bit/KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf release/
-      - name: Publish verified pre-release
-        env:
-          GH_TOKEN: ${{ secrets.KMD_RELEASE_TOKEN }}
-          SOURCE_SHA: ${{ steps.source.outputs.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "$GH_TOKEN" ]]; then
-            echo "::error::Configure the KMD_RELEASE_TOKEN repository secret before publishing."
-            exit 1
-          fi
-          if gh release view "$VERSION" >/dev/null 2>&1; then
-            echo "Release $VERSION already exists; refusing to overwrite it."
-            exit 1
-          fi
-          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" >/dev/null 2>&1; then
-            echo "Tag $VERSION already exists; refusing to publish against an unverified tag."
-            exit 1
-          fi
-          gh release create "$VERSION" --target "$SOURCE_SHA" --title "KMD HOTSPOT SOFTWARE $VERSION — Public Beta" --draft --prerelease --notes "Both automated SD image builds passed. Physical Raspberry Pi boot, modem and RF testing remain pending. Verify SHA-256 checksums before flashing."
+          cp 32/README.md 32/*.pdf release/
+          test "$(find release -type f | wc -l)" -eq 7
+          if gh release view "$VERSION" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" >/dev/null 2>&1; then exit 1; fi
+          gh release create "$VERSION" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION — Private Beta" --notes "Automated verification only; public approval remains separate."
           gh release upload "$VERSION" release/*
           gh release edit "$VERSION" --draft=false --prerelease
+          for bits in 32 64; do
+            gh release delete "$VERSION-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${bits}bit" --yes
+          done
 
   public:
     needs: [release_config, publish]

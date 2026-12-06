@@ -66,9 +66,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt 'pytest==8.4.2'
       - run: python -m compileall -q kmd tests
-      - run: python -m unittest discover -v -s tests
+      - run: python -m pytest -v tests
       - run: node --check static/appearance.js && node --check static/dashboard.js
       - run: bash -n scripts/build-preinstalled-sd-image.sh scripts/build-radio-stack.sh scripts/install.sh
       - name: Browser appearance tests

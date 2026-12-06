@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
     paths: ['release.json']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/build-images.yml', 'scripts/**', 'release.json']
   workflow_dispatch:
     inputs:
       version:
@@ -39,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$EVENT" == push ]]; then
+          if [[ "$EVENT" == push || "$EVENT" == pull_request ]]; then
             version=$(jq -er '.version | strings' release.json)
             approved=$(jq -r '.public_approved | if type == "boolean" then . else error("approval must be boolean") end' release.json)
           else
@@ -49,6 +52,7 @@ jobs:
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$approved" == true || "$approved" == false ]]
           test "$version" = "$(jq -er '.version' release.json)"
+          if [[ "$EVENT" == pull_request ]]; then approved=false; fi
           if [[ "$approved" == true ]]; then
             jq -e '.public_approved == true' release.json >/dev/null
           fi

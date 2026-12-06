@@ -1,3 +1,7 @@
+# v6.0.6 Public Beta candidate
+
+Adds browser-local dashboard color schemes, custom color pickers, contrast validation and restore/cancel controls. Appearance settings do not alter RF settings. Public distribution remains blocked pending security and redistribution review. Automated tests and new image builds must pass. Physical flashing, boot and RF operation are not certified. Historical documentation below retains its original version labels. Live callbook lookup, network metadata, full offline flags, digital vocoder integration, packet recovery, Wi-Fi setup UI and diagnostic receiver remain incomplete.
+
 # v6.0.5 Public Beta — release preparation
 
 Community testers perform physical flashing, boot, Wi-Fi and RF validation. Automated image integrity checks remain required. Back up existing cards; do not rely on this beta for emergency communications. LAN only; change default credentials immediately.

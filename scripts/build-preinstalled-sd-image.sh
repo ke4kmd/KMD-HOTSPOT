@@ -46,10 +46,6 @@ if ! chroot "$TMP/root" /usr/bin/env KMD_IMAGE_BUILD=1 /bin/bash -c 'cd /opt/kmd
   echo 'Image provisioning failed. Verify compatible ARM chroot/binfmt, internet, and available root filesystem space.' >&2
   exit 1
 fi
-rm -f "$TMP/root/usr/sbin/policy-rc.d"
-if [[ -f "$TMP/original-resolv.conf" ]]; then
-  cp "$TMP/original-resolv.conf" "$TMP/root/etc/resolv.conf"
-fi
 # Install and verify core RF programs DURING IMAGE BUILD, not on the first boot.
 # The build intentionally fails if any required upstream program is unavailable.
 if ! chroot "$TMP/root" /usr/bin/env DEBIAN_FRONTEND=noninteractive /bin/bash -c 'cd /opt/kmd-build && bash scripts/build-radio-stack.sh'; then
@@ -59,6 +55,10 @@ fi
 for binary in MMDVM-Host DMRGateway YSFGateway P25Gateway NXDNGateway; do
   [[ -x "$TMP/root/usr/local/bin/$binary" ]] || { echo "Missing RF executable: $binary" >&2; exit 1; }
 done
+rm -f "$TMP/root/usr/sbin/policy-rc.d"
+if [[ -f "$TMP/original-resolv.conf" ]]; then
+  cp "$TMP/original-resolv.conf" "$TMP/root/etc/resolv.conf"
+fi
 # The application and its dependencies are already installed; disable legacy first-boot installer.
 rm -f "$TMP/root/etc/systemd/system/multi-user.target.wants/kmd-firstboot.service"
 chroot "$TMP/root" /bin/bash -c 'cd /opt/kmd-hotspot && .venv/bin/python -c "import flask, waitress, kmd.web"'  
@@ -74,6 +74,9 @@ chroot "$TMP/root" /opt/kmd-hotspot/.venv/bin/pip freeze > "$TMP/root/usr/share/
 for d in "$TMP/root"/usr/local/src/kmd-upstream/*; do
   git -C "$d" rev-parse HEAD | awk -v name="$(basename "$d")" '{print name "\t" $0}'
 done > "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
+# Retain installed package copyright notices and upstream source trees for review.
+test -s "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
+test -d "$TMP/root/usr/share/doc"
 # Remove cloned session secret before distribution.
 rm -f "$TMP/root/var/lib/kmd-hotspot/session.key"
 # Do not distribute cloned machine identity or SSH host keys.

@@ -86,3 +86,25 @@ body,body *:not(svg):not(path):not(circle):not(rect){color:#000!important;text-s
 @media(max-width:600px){#globalView > h2 {margin-left:-14px;margin-right:-14px;padding:10px 14px}#globalView .global-stations-table{min-width:560px}}
 
 .station-dialog{background:#30343b;color:#f1f5f9;border:1px solid #00bfff;border-radius:12px;padding:20px;width:min(560px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box}.station-dialog::backdrop{background:#0009}.station-dialog h2,.station-dialog h3,.station-dialog a{color:#00c3ff}.station-dialog dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.station-dialog dd{margin:0;overflow-wrap:anywhere}.station-dialog dt{color:#cbd5e1}.station-dialog .station-close{float:right}.station-dialog>a{display:block;margin:12px 0}
+
+/* Operator appearance: override legacy palette without changing RF status colors. */
+html[data-kmd-theme],html[data-kmd-theme] body,html[data-kmd-theme] #monitorView:fullscreen{background:var(--kmd-bg)!important;color-scheme:var(--kmd-scheme)}
+html[data-kmd-theme] body *:not(svg):not(path):not(circle):not(rect){color:var(--kmd-text)!important}
+html[data-kmd-theme] header,html[data-kmd-theme] .section-head,html[data-kmd-theme] .summary-card h2,html[data-kmd-theme] .panel>h2,html[data-kmd-theme] .monitor-table th,html[data-kmd-theme] .traffic th,html[data-kmd-theme] .stat span,html[data-kmd-theme] #globalView .global-stations-table th{background:var(--kmd-accent)!important;color:var(--kmd-accent-text)!important;border-color:var(--kmd-accent)!important}
+html[data-kmd-theme] header *,html[data-kmd-theme] .section-head h2{color:var(--kmd-accent-text)!important}
+html[data-kmd-theme] .kmd-nav,html[data-kmd-theme] .panel,html[data-kmd-theme] .stat,html[data-kmd-theme] .summary-card,html[data-kmd-theme] .station-dialog,html[data-kmd-theme] #appearanceDialog{background:var(--kmd-panel)!important;border-color:var(--kmd-text)}
+html[data-kmd-theme] .hostbox,html[data-kmd-theme] .item,html[data-kmd-theme] .overview-row,html[data-kmd-theme] pre,html[data-kmd-theme] .traffic td,html[data-kmd-theme] .monitor-table td,html[data-kmd-theme] .monitor-table tr:nth-child(even) td,html[data-kmd-theme] .pill,html[data-kmd-theme] input:not([type=checkbox]),html[data-kmd-theme] select,html[data-kmd-theme] textarea{background:var(--kmd-panel)!important;color:var(--kmd-text)!important;border-color:var(--kmd-text)}
+html[data-kmd-theme] button,html[data-kmd-theme] .kmd-nav .nav-selected,html[data-kmd-theme] .kmd-nav button:hover{background:var(--kmd-accent)!important;color:var(--kmd-accent-text)!important;border-color:var(--kmd-accent)!important;box-shadow:none}
+html[data-kmd-theme] .kmd-nav button:not(.nav-selected):not(:hover){background:transparent!important;color:var(--kmd-text)!important}
+html[data-kmd-theme] input::placeholder,html[data-kmd-theme] textarea::placeholder{color:var(--kmd-text)!important}
+html[data-kmd-theme] :focus-visible{outline:3px solid var(--kmd-text);outline-offset:2px}
+html[data-kmd-theme] .station-live td,html[data-kmd-theme] .hardware-row.detected,html[data-kmd-theme] .good,html[data-kmd-theme] .live-tag,html[data-kmd-theme] #toast.ok{background:#d0f3df!important;color:#103b22!important}
+html[data-kmd-theme] .warning,html[data-kmd-theme] .warning *,html[data-kmd-theme] .double-tag{background:#fff0bd!important;color:#513617!important}
+html[data-kmd-theme] .bad,html[data-kmd-theme] .error,html[data-kmd-theme] .danger,html[data-kmd-theme] #toast.error{background:#ffd4d4!important;color:#651f35!important}
+html[data-kmd-theme] .audio-meter{color:#001322!important}
+html[data-kmd-theme] #monitorRows tr.station-doubling td{background:transparent!important}
+#appearanceDialog{width:min(540px,94vw);max-height:90vh;overflow:auto;border:1px solid #777;border-radius:12px;padding:20px;background:#b8b8b8;color:#000}
+#appearanceDialog::backdrop{background:#0008}
+#appearanceDialog input[type=color]{height:44px;padding:4px;cursor:pointer}
+#appearanceDialog .actions{margin:16px 0 0}
+@media(max-width:849px){.header-actions{flex-wrap:wrap}}

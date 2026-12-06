@@ -11,7 +11,7 @@ from pathlib import Path
 from .config import load
 from .monitor import activity
 
-VERSION = '6.0.3'
+VERSION = '6.0.6'
 
 def screen_content(settings, stations):
     active = next((x for x in stations if x.get('is_transmitting')), None)

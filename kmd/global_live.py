@@ -34,7 +34,7 @@ def create_relay(db_path, stations):
                 profiles={s['call']:s for s in stations}
                 rows=[dict(call=r['call'],mode=r['mode'],country=profiles[r['call']]['country'],name=profiles[r['call']]['name']) for r in c.execute('SELECT * FROM presence WHERE seen>? ORDER BY call LIMIT 500',(now-90,)) if r['call'] in profiles]
                 msgs=[dict(r) for r in c.execute('SELECT * FROM messages WHERE sender=? OR recipient=? ORDER BY id DESC LIMIT 100',(call,call))]
-                return jsonify(stations=rows,messages=msgs,self=call)
+                return jsonify({'stations':rows,'messages':msgs,'self':call})
             if action=='send':
                 dest=p.get('recipient'); body=p.get('body')
                 if dest not in [s['call'] for s in stations] or dest==call or not isinstance(body,str) or not 1<=len(body.strip())<=500: return jsonify(error='Invalid recipient or message'),400

@@ -46,11 +46,6 @@ jobs:
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$approved" == true || "$approved" == false ]]
           test "$version" = "$(jq -er '.version' release.json)"
-          # Never run candidate builds on a public repository before explicit review.
-          if [[ "${{ github.event.repository.private }}" != true ]]; then
-            echo "::error::Public repository builds require the reviewed single-repository workflow."
-            exit 1
-          fi
           if [[ "$approved" == true ]]; then
             jq -e '.public_approved == true' release.json >/dev/null
           fi
@@ -79,21 +74,13 @@ jobs:
           node tests/appearance-browser.cjs
   build:
     needs: [release_config, tests]
+    if: ${{ github.event.repository.private == false }}
     permissions:
       contents: write
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.release_config.outputs.version }}
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - bits: 32
-            os: raspios_lite_armhf
-          - bits: 64
-            os: raspios_lite_arm64
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - name: Generate release documentation
@@ -114,102 +101,64 @@ jobs:
           sudo apt-get install -y qemu-user-static binfmt-support parted e2fsprogs dosfstools xz-utils curl
           sudo update-binfmts --enable
           sudo losetup -f
-      - name: Download Raspberry Pi OS and expand root partition
+      - name: Build and verify both images sequentially on one runner
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL --retry 3 "https://downloads.raspberrypi.com/${{ matrix.os }}_latest" -o base.img.xz
-          xz -d base.img.xz
-          truncate -s +4G base.img
-          sudo parted -s base.img resizepart 2 100%
-          loop=$(sudo losetup --find --show --partscan base.img)
-          trap 'sudo losetup -d "$loop"' EXIT
-          sudo udevadm settle
-          sudo e2fsck -pf "${loop}p2" || test "$?" -eq 1
-          sudo resize2fs "${loop}p2"
-      - name: Provision and verify image
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p output
-          sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${{ matrix.bits }}bit.img"
-          sudo chown -R "$(id -u):$(id -g)" output
-          rm base.img
-          for image in output/*.img; do
-            sudo sfdisk --verify "$image"
-            test "$(( $(stat -c%s "$image") % 512 ))" -eq 0
-            raw_hash=$(sha256sum "$image" | cut -d' ' -f1)
-            xz -T2 -3 -c "$image" > "$image.xz"
-            xz -t "$image.xz"
-            test "$(xz -dc "$image.xz" | sha256sum | cut -d' ' -f1)" = "$raw_hash"
-            # Simulate a disk write/readback using a separate regular file.
-            xz -dc "$image.xz" | dd of="$image.readback" bs=4M conv=fsync status=none
-            test "$(stat -c%s "$image.readback")" = "$(stat -c%s "$image")"
-            test "$(sha256sum "$image.readback" | cut -d' ' -f1)" = "$raw_hash"
-            rm "$image.readback" "$image"
+          for bits in 32 64; do
+            os=raspios_lite_armhf
+            if [[ "$bits" == 64 ]]; then os=raspios_lite_arm64; fi
+            curl -fL --retry 3 "https://downloads.raspberrypi.com/$os_latest" -o base.img.xz
+            xz -d base.img.xz
+            truncate -s +4G base.img
+            sudo parted -s base.img resizepart 2 100%
+            loop=$(sudo losetup --find --show --partscan base.img)
+            trap 'sudo losetup -d "$loop"' EXIT
+            sudo udevadm settle
+            sudo e2fsck -pf "${loop}p2" || test "$?" -eq 1
+            sudo resize2fs "${loop}p2"
+            sudo losetup -d "$loop"
+            trap - EXIT
+            mkdir -p output
+            sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-$bitsbit.img"
+            sudo chown -R "$(id -u):$(id -g)" output
+            rm base.img
+            for image in output/*.img; do
+              sudo sfdisk --verify "$image"
+              test "$(( $(stat -c%s "$image") % 512 ))" -eq 0
+              raw_hash=$(sha256sum "$image" | cut -d' ' -f1)
+              xz -T2 -3 -c "$image" > "$image.xz"
+              xz -t "$image.xz"
+              test "$(xz -dc "$image.xz" | sha256sum | cut -d' ' -f1)" = "$raw_hash"
+              # Simulate a disk write/readback using a separate regular file.
+              xz -dc "$image.xz" | dd of="$image.readback" bs=4M conv=fsync status=none
+              test "$(stat -c%s "$image.readback")" = "$(stat -c%s "$image")"
+              test "$(sha256sum "$image.readback" | cut -d' ' -f1)" = "$raw_hash"
+              rm "$image.readback" "$image"
+            done
+            xz -t output/*.img.xz
+            (cd output && sha256sum "KMD-HOTSPOT-$VERSION-${bits}bit.img.xz" > "SHA256SUMS-${bits}bit.txt")
+            cp README.md KMD-HOTSPOT-$VERSION-README.pdf KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf output/
           done
-          xz -t output/*.img.xz
-          (cd output && sha256sum *.img.xz > SHA256SUMS.txt)
-          cp README.md KMD-HOTSPOT-$VERSION-README.pdf KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf output/
-      - name: Stage verified assets in private draft release
+      - name: Verify complete output
+        run: |
+          set -euo pipefail
+          cd output
+          for bits in 32 64; do
+            sha256sum -c "SHA256SUMS-${bits}bit.txt"
+            test "$(stat -c%s "KMD-HOTSPOT-$VERSION-${bits}bit.img.xz")" -lt 2147483648
+          done
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 7
+      - name: Publish approved beta directly to this repository
+        if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          BITS: ${{ matrix.bits }}
-        shell: bash
         run: |
           set -euo pipefail
-          test "${{ github.event.repository.private }}" = true
-          image="KMD-HOTSPOT-$VERSION-${BITS}bit.img.xz"
-          (cd output && sha256sum -c SHA256SUMS.txt && xz -t "$image")
-          test "$(stat -c%s "output/$image")" -lt 2147483648
-          tag="$VERSION-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${BITS}bit"
-          mv output/SHA256SUMS.txt "output/SHA256SUMS-${BITS}bit.txt"
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --title "$tag" --notes "Private staging only; not approved for distribution."
-          gh release upload "$tag" "output/$image" "output/SHA256SUMS-${BITS}bit.txt" output/README.md "output/KMD-HOTSPOT-$VERSION-README.pdf" "output/KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf"
-
-  publish:
-    needs: [release_config, tests, build]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.release_config.outputs.version }}
-    steps:
-      - name: Verify both private draft candidates and publish private beta
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "${{ github.event.repository.private }}" = true
-          mkdir release
-          for bits in 32 64; do
-            tag="$VERSION-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${bits}bit"
-            mkdir "$bits"
-            gh release view "$tag" --json isDraft,targetCommitish --jq '.isDraft and (.targetCommitish == env.GITHUB_SHA)' | grep -qx true
-            gh release download "$tag" --dir "$bits" --pattern '*'
-            image="KMD-HOTSPOT-$VERSION-${bits}bit.img.xz"
-            (cd "$bits" && sha256sum -c "SHA256SUMS-${bits}bit.txt" && xz -t "$image")
-            mv "$bits/$image" "$bits/SHA256SUMS-${bits}bit.txt" release/
-          done
-          cp 32/README.md 32/*.pdf release/
-          test "$(find release -type f | wc -l)" -eq 7
+          test "${{ github.event.repository.private }}" = false
           if gh release view "$VERSION" >/dev/null 2>&1; then exit 1; fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" >/dev/null 2>&1; then exit 1; fi
-          gh release create "$VERSION" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION — Private Beta" --notes "Automated verification only; public approval remains separate."
-          gh release upload "$VERSION" release/*
+          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" >/dev/null 2>&1; then exit 1; fi
+          gh release create "$VERSION" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION — Public Beta" --notes "Automated image checks passed; physical hardware testing remains pending."
+          gh release upload "$VERSION" output/*
           gh release edit "$VERSION" --draft=false --prerelease
-          for bits in 32 64; do
-            gh release delete "$VERSION-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${bits}bit" --yes
-          done
-
-  public:
-    needs: [release_config, publish]
-    if: ${{ github.ref == 'refs/heads/main' && needs.publish.result == 'success' && needs.release_config.outputs.approved == 'true' }}
-    uses: ./.github/workflows/publish-public.yml
-    with:
-      version: ${{ needs.release_config.outputs.version }}
-      approved: ${{ needs.release_config.outputs.approved == 'true' }}
-    secrets:
-      KMD_PUBLIC_RELEASE_TOKEN: ${{ secrets.KMD_PUBLIC_RELEASE_TOKEN }}

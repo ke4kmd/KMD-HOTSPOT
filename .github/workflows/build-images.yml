@@ -168,8 +168,9 @@ jobs:
         run: |
           set -euo pipefail
           test "${{ github.event.repository.private }}" = false
-          if gh release view "$VERSION" >/dev/null 2>&1; then exit 1; fi
-          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" >/dev/null 2>&1; then exit 1; fi
-          gh release create "$VERSION" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION — Public Beta" --notes "Automated image checks passed; physical hardware testing remains pending."
-          gh release upload "$VERSION" output/*
-          gh release edit "$VERSION" --draft=false --prerelease
+          TAG="${VERSION}-beta"
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Automated image checks passed; physical hardware testing remains pending."
+          gh release upload "$TAG" output/*
+          gh release edit "$TAG" --draft=false --prerelease

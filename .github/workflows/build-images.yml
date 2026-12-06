@@ -70,6 +70,13 @@ jobs:
       - run: python -m compileall -q kmd tests
       - run: python -m unittest discover -v -s tests
       - run: node --check static/appearance.js && node --check static/dashboard.js
+      - run: bash -n scripts/build-preinstalled-sd-image.sh scripts/build-radio-stack.sh scripts/install.sh
+      - name: Browser appearance tests
+        if: matrix.python == '3.12'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node tests/appearance-browser.cjs
   build:
     needs: [release_config, tests]
     if: ${{ needs.release_config.outputs.existing_run_id == '' }}

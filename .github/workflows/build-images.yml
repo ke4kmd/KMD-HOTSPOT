@@ -21,12 +21,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release_config:
+    if: ${{ github.event.repository.private == false }}
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.config.outputs.version }}
       approved: ${{ steps.config.outputs.approved }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Resolve release configuration
         id: config
         env:
@@ -51,6 +54,7 @@ jobs:
           fi
           printf 'version=%s\napproved=%s\n' "$version" "$approved" >> "$GITHUB_OUTPUT"
   tests:
+    if: ${{ github.event.repository.private == false }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -108,7 +112,7 @@ jobs:
           for bits in 32 64; do
             os=raspios_lite_armhf
             if [[ "$bits" == 64 ]]; then os=raspios_lite_arm64; fi
-            curl -fL --retry 3 "https://downloads.raspberrypi.com/$os_latest" -o base.img.xz
+            curl -fL --retry 3 "https://downloads.raspberrypi.com/${os}_latest" -o base.img.xz
             xz -d base.img.xz
             truncate -s +4G base.img
             sudo parted -s base.img resizepart 2 100%
@@ -120,7 +124,7 @@ jobs:
             sudo losetup -d "$loop"
             trap - EXIT
             mkdir -p output
-            sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-$bitsbit.img"
+            sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${bits}bit.img"
             sudo chown -R "$(id -u):$(id -g)" output
             rm base.img
             for image in output/*.img; do

@@ -67,6 +67,13 @@ for f in "$TMP/root/etc/systemd/system/kmd-dashboard.service" "$TMP/root/opt/kmd
   [[ -f "$f" ]] || { echo "Missing installed component: $f" >&2; exit 1; }
 done
 mkdir -p "$TMP/root/var/lib/kmd-hotspot"; touch "$TMP/root/var/lib/kmd-hotspot/image-preinstalled"
+# Record actual bundled package versions and upstream revisions for review.
+mkdir -p "$TMP/root/usr/share/kmd-release-inventory"
+chroot "$TMP/root" dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$TMP/root/usr/share/kmd-release-inventory/os-packages.tsv"
+chroot "$TMP/root" /opt/kmd-hotspot/.venv/bin/pip freeze > "$TMP/root/usr/share/kmd-release-inventory/python-packages.txt"
+for d in "$TMP/root"/usr/local/src/kmd-upstream/*; do
+  git -C "$d" rev-parse HEAD | awk -v name="$(basename "$d")" '{print name "\t" $0}'
+done > "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
 # Remove cloned session secret before distribution.
 rm -f "$TMP/root/var/lib/kmd-hotspot/session.key"
 rm -rf "$TMP/root/opt/kmd-build"

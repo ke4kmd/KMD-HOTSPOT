@@ -8,7 +8,7 @@ on:
       version:
         description: Software version (must match maintained README)
         required: true
-        default: v6.0.5
+        default: v6.0.6
         type: string
       public_approved:
         description: Approve security and redistribution licensing review for public beta; physical testing may be performed by community testers
@@ -55,8 +55,23 @@ jobs:
           [[ "$approved" == true || "$approved" == false ]]
           [[ -z "$existing_run_id" || "$existing_run_id" =~ ^[0-9]+$ ]]
           printf 'version=%s\napproved=%s\nexisting_run_id=%s\n' "$version" "$approved" "$existing_run_id" >> "$GITHUB_OUTPUT"
+  tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q kmd tests
+      - run: python -m unittest discover -v -s tests
+      - run: node --check static/appearance.js && node --check static/dashboard.js
   build:
-    needs: release_config
+    needs: [release_config, tests]
     if: ${{ needs.release_config.outputs.existing_run_id == '' }}
     runs-on: ubuntu-24.04
     env:
@@ -137,8 +152,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [release_config, build]
-    if: ${{ always() && !cancelled() && needs.release_config.result == 'success' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.release_config.outputs.existing_run_id != '')) }}
+    needs: [release_config, tests, build]
+    if: ${{ always() && !cancelled() && needs.release_config.result == 'success' && needs.tests.result == 'success' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.release_config.outputs.existing_run_id != '')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -158,6 +173,7 @@ jobs:
           [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           sha=$(gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" --jq '.head_sha')
           gh api --paginate "repos/$GH_REPO/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -es '([.[].jobs[] | select(.name | startswith("build (32,")) | .conclusion] == ["success"]) and ([.[].jobs[] | select(.name | startswith("build (64,")) | .conclusion] == ["success"])'
+          gh api --paginate "repos/$GH_REPO/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -es '([.[].jobs[] | select(.name | startswith("tests (")) | .conclusion] | length == 2 and all(. == "success"))'
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:

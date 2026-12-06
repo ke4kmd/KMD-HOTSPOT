@@ -5,7 +5,6 @@ on:
     paths: ['release.json']
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/build-images.yml', 'scripts/**', 'release.json']
   workflow_dispatch:
     inputs:
       version:
@@ -66,6 +65,8 @@ jobs:
         python: ['3.9', '3.12']
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -91,6 +92,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Generate release documentation
         shell: bash
         run: |

@@ -16,7 +16,7 @@ on:
       version:
         description: Private release tag
         required: true
-        default: v6.0.5
+        default: v6.0.6
         type: string
       approved:
         description: Confirm image security and redistribution licensing review completed

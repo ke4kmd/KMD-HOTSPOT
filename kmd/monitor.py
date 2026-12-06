@@ -22,7 +22,7 @@ def detect_hardware():
             sysdev=Path('/sys/class/tty')/Path(real).name/'device'
             try:
                 for filename in ('product','manufacturer','interface'):
-                    for ancestor in (sysdev.resolve(),*sysdev.resolve().parents[:4]):
+                    for ancestor in (sysdev.resolve(),*list(sysdev.resolve().parents)[:4]):
                         f=ancestor/filename
                         if f.is_file(): label+=' '+f.read_text(errors='replace').strip()[:90];break
             except OSError: pass

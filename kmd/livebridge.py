@@ -33,7 +33,10 @@ def run(rows,registry):
     enhancement=registry.get('pcm_enhancement',{})
     profile=enhancement.get('profile','original') if isinstance(enhancement,dict) else 'original'
     # Local PCM adapter streams only. Encrypted or digital frames are never decoded here.
-    pcm=VoiceProcessor(rate=8000,profile=profile)
+    try: pcm=VoiceProcessor(rate=8000,profile=profile)
+    except (ValueError,TypeError):
+        profile='original'; pcm=VoiceProcessor(rate=8000,profile=profile)
+    overloaded=False
     pcm_frames=pcm_bypassed=0
     pcm_budget_ms=8.0
     from .config import atomic_json
@@ -57,25 +60,30 @@ def run(rows,registry):
                 try: data,addr=s.recvfrom(2048)
                 except socket.timeout: continue
                 if addr[1] in f.ports and len(data)==320: announcer.activity(time.monotonic())
-                for port,frame in f.route(addr[1],data,time.monotonic()):
-                    if port==weather: continue
-                    out=frame
-                    if profile!='original' and len(frame)==320:
-                        started=time.monotonic()
-                        try:
-                            samples=array('h'); samples.frombytes(frame)
-                            if sys.byteorder!='little': samples.byteswap()
-                            processed=pcm.process(samples)
-                            if sys.byteorder!='little': processed.byteswap()
-                            candidate=processed.tobytes()
-                            if len(candidate)==320 and (time.monotonic()-started)*1000 <= pcm_budget_ms:
-                                out=candidate
-                                pcm_frames+=1
-                            else:
-                                pcm_bypassed+=1
-                        except (ValueError,OverflowError):
-                            out=frame
-                            pcm_bypassed+=1
+                now=time.monotonic()
+                new_call=f.owner is None or now-f.last>=f.hang
+                routes=[(port,frame) for port,frame in f.route(addr[1],data,now) if port!=weather]
+                if not routes: continue
+                if new_call:
+                    pcm=VoiceProcessor(rate=8000,profile=profile)
+                    overloaded=False
+                out=data
+                if profile!='original' and not overloaded:
+                    started=time.monotonic()
+                    try:
+                        samples=array('h'); samples.frombytes(data)
+                        if sys.byteorder!='little': samples.byteswap()
+                        processed=pcm.process(samples)
+                        if sys.byteorder!='little': processed.byteswap()
+                        candidate=processed.tobytes()
+                        if len(candidate)!=320 or (time.monotonic()-started)*1000>pcm_budget_ms:
+                            raise ValueError('PCM budget exceeded or invalid frame')
+                        out=candidate; pcm_frames+=1
+                    except (ValueError,OverflowError):
+                        overloaded=True; pcm_bypassed+=1
+                elif profile!='original':
+                    pcm_bypassed+=1
+                for port,_ in routes:
                     s.sendto(out,('127.0.0.1',port))
     finally:
         if announcer: announcer.close()

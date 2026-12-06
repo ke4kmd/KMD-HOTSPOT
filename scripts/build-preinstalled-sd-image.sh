@@ -76,6 +76,13 @@ for d in "$TMP/root"/usr/local/src/kmd-upstream/*; do
 done > "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
 # Remove cloned session secret before distribution.
 rm -f "$TMP/root/var/lib/kmd-hotspot/session.key"
+# Do not distribute cloned machine identity or SSH host keys.
+truncate -s 0 "$TMP/root/etc/machine-id"
+if [[ -f "$TMP/root/var/lib/dbus/machine-id" && ! -L "$TMP/root/var/lib/dbus/machine-id" ]]; then rm -f "$TMP/root/var/lib/dbus/machine-id"; fi
+rm -f "$TMP/root"/etc/ssh/ssh_host_*_key "$TMP/root"/etc/ssh/ssh_host_*_key.pub
+# SSH remains disabled in the distributed image; local administrators may enable it after provisioning unique keys.
+chroot "$TMP/root" systemctl disable ssh.service ssh.socket 2>/dev/null || true
+rm -f "$TMP/root/var/lib/systemd/random-seed"
 rm -rf "$TMP/root/opt/kmd-build"
 sync
 # Finalize explicitly; any failure prevents publication.

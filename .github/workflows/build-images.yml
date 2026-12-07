@@ -100,6 +100,24 @@ jobs:
           set -euo pipefail
           python3 -m venv /tmp/kmd-docs
           /tmp/kmd-docs/bin/pip install 'reportlab==4.4.4' 'pypdf==6.1.3'
+          /tmp/kmd-docs/bin/pip install -r requirements.txt
+          mkdir -p manual-screens
+          /tmp/kmd-docs/bin/python - <<'PY'
+          from pathlib import Path
+          from flask import Flask, render_template
+          from kmd.config import MODES, DMR_NETWORKS
+          app = Flask(__name__, template_folder=str(Path('templates').resolve()))
+          with app.test_request_context('/'):
+              for name, context in [
+                  ('index', dict(initial={'must_change_password': True}, modes=MODES, networks=DMR_NETWORKS)),
+                  ('login', dict(error='')),
+                  ('recovery', dict(message='', reset=False)),
+              ]:
+                  Path('manual-screens', name+'.html').write_text(render_template(name+'.html', csrf='documentation-preview', **context), encoding='utf-8')
+          PY
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node scripts/capture-manual.cjs
           /tmp/kmd-docs/bin/python scripts/generate-release-pdfs.py "$VERSION"
       - name: Validate version and documentation
         run: |

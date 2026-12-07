@@ -77,6 +77,14 @@ done > "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
 # Retain installed package copyright notices and upstream source trees for review.
 test -s "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
 test -d "$TMP/root/usr/share/doc"
+# Include original KMD terms and third-party notice in the installed image.
+install -m 0644 "$BASE/LICENSE" "$TMP/root/usr/share/kmd-release-inventory/KMD-LICENSE"
+install -m 0644 "$BASE/THIRD-PARTY-NOTICES.md" "$TMP/root/usr/share/kmd-release-inventory/THIRD-PARTY-NOTICES.md"
+# Export exact package inventories for independent distribution review when requested.
+if [[ -n "${KMD_REVIEW_DIR:-}" ]]; then
+  mkdir -p "$KMD_REVIEW_DIR"
+  cp -a "$TMP/root/usr/share/kmd-release-inventory/." "$KMD_REVIEW_DIR/"
+fi
 # Remove cloned session secret before distribution.
 rm -f "$TMP/root/var/lib/kmd-hotspot/session.key"
 # Do not distribute cloned machine identity or SSH host keys.

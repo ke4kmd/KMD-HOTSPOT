@@ -149,8 +149,11 @@ jobs:
             sudo losetup -d "$loop"
             trap - EXIT
             mkdir -p output
-            sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${bits}bit.img"
-            sudo chown -R "$(id -u):$(id -g)" output
+            sudo env KMD_REVIEW_DIR="$PWD/review/$bits" bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${bits}bit.img"
+            sudo chown -R "$(id -u):$(id -g)" output review
+            for inventory in os-packages.tsv python-packages.txt radio-revisions.tsv KMD-LICENSE THIRD-PARTY-NOTICES.md; do
+              test -s "review/$bits/$inventory"
+            done
             rm base.img
             for image in output/*.img; do
               sudo sfdisk --verify "$image"
@@ -168,6 +171,14 @@ jobs:
             xz -t output/*.img.xz
             (cd output && sha256sum "KMD-HOTSPOT-$VERSION-${bits}bit.img.xz" > "SHA256SUMS-${bits}bit.txt")
             cp README.md KMD-HOTSPOT-$VERSION-README.pdf KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf output/
+          done
+      - name: Record package inventories in build log
+        run: |
+          for bits in 32 64; do
+            for inventory in os-packages.tsv python-packages.txt radio-revisions.tsv; do
+              echo "=== $bits bit: $inventory ==="
+              cat "review/$bits/$inventory"
+            done
           done
       - name: Verify complete output
         run: |

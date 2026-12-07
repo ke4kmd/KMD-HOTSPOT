@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Build release PDFs; historical illustrations are not current screenshots."""
+import json
 import re
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Image
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
+from reportlab.lib.utils import ImageReader
 from pypdf import PdfReader, PdfWriter
 
 root = Path(__file__).resolve().parents[1]
@@ -28,7 +30,31 @@ def build(suffix, title, sources, appendix):
     tmp = out.with_suffix(".front.pdf")
     story = [Paragraph(f"KMD HOTSPOT SOFTWARE {version}", styles["Title"]),
              Paragraph(title, styles["Heading1"]),
-             Paragraph("Beta documentation. Physical boot and RF testing are not certified. Historical appendix retains original version labels and illustrations; current release notes take precedence.", styles["BodyText"])]
+             Paragraph("Beta documentation. Physical boot and RF testing are not certified. Historical text retains original version labels; current release notes take precedence.", styles["BodyText"])]
+    if suffix == "COMPLETE-UPDATED-USER-MANUAL":
+        folder = root / "manual-screens"
+        manifest = json.loads((folder / "manifest.json").read_text())
+        if len(manifest) < 15 or not any("Appearance" in x["title"] for x in manifest):
+            raise RuntimeError("Current screenshot coverage incomplete")
+        for item in manifest:
+            image = folder / item["file"]
+            w, h = ImageReader(str(image)).getSize()
+            # Split tall panels into readable vertical strips, not tiny full-page thumbnails.
+            from PIL import Image as PILImage
+            with PILImage.open(image) as original:
+                step = max(1, int(w * 1.15))
+                for offset in range(0, h, step):
+                    crop = original.crop((0, offset, w, min(h, offset + step)))
+                    target = folder / (image.stem + "-" + str(offset) + ".png")
+                    crop.save(target)
+                    scale = min(500 / crop.width, 580 / crop.height)
+                    story.extend([PageBreak(), Paragraph(escape(item["title"]), styles["Heading1"]),
+                                  Paragraph("Current source-rendered interface; isolated documentation preview, no live RF or network data.", styles["BodyText"]),
+                                  Image(str(target), width=crop.width * scale, height=crop.height * scale)])
+            for control in item["controls"]:
+                label = control["label"]
+                options = ", ".join(control["options"])
+                story.append(Paragraph(escape(label + (" — choices: " + options if options else "")), styles["BodyText"]))
     for source in sources:
         story.extend([PageBreak(), Paragraph(escape(source.name), styles["Heading1"])])
         for line in source.read_text(encoding="utf-8").splitlines():
@@ -44,7 +70,8 @@ def build(suffix, title, sources, appendix):
     SimpleDocTemplate(str(tmp), leftMargin=45, rightMargin=45, topMargin=45, bottomMargin=48).build(story, onFirstPage=footer, onLaterPages=footer)
     writer = PdfWriter()
     writer.append(str(tmp))
-    writer.append(str(appendix))
+    if appendix is not None:
+        writer.append(str(appendix))
     writer.add_metadata({"/Title": f"KMD {version} {title}"})
     with out.open("wb") as stream:
         writer.write(stream)
@@ -54,4 +81,4 @@ def build(suffix, title, sources, appendix):
 
 docs = sorted((root / "docs").glob("*.md"))
 build("README", "Cumulative README", [readme], history)
-build("COMPLETE-UPDATED-USER-MANUAL", "User manual and current technical updates", [readme] + docs, base)
+build("COMPLETE-UPDATED-USER-MANUAL", "User manual and current technical updates", [readme] + docs, None)

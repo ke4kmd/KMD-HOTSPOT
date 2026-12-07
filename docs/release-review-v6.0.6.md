@@ -1,17 +1,17 @@
 # v6.0.6 public beta release review
 
 ## Verified automated checks
-GitHub Actions run 47672027015 passed Python 3.9 and 3.12, browser appearance checks, both SD image builds, checksum and simulated readback checks, and PDF generation. Publication was skipped. The public-only workflow was merged in de5b1918fa9dbe3ceb323628bc3383eafc9c2c04.
+Run 47741470081 at ebac4d6681777fc177633e1aa3ecac04a7f10a8a passed both Python suites, browser appearance tests, current source-rendered screenshot and PDF generation, both SD image builds, checksum/readback checks and seven-file output validation. Publication was skipped. These results apply to that revision, not later changes.
 
 ## Public beta policy
-Physical flash, boot, Wi-Fi and RF testing will be performed by community beta testers. Hardware compatibility is not certified. No private staging or cross-repository publishing is required.
+Community testers perform physical Etcher, boot, Wi-Fi and RF tests. Hardware compatibility is not certified. Publish only to this public repository.
 
-## Outstanding distribution gates
-- Review repository history for credentials and rotate any exposed secrets.
-- Verify unique first-boot secrets, default-password enforcement, privileged helper boundaries, LAN exposure and diagnostic opt-in.
-- Establish KMD source licensing with the rights holder; a root LICENSE file was not found during review.
-- Review actual OS, Python and RF package inventories, retain required notices, and provide exact corresponding source and build materials wherever required. RF candidate revisions are pinned in scripts/build-radio-stack.sh; pins alone do not establish redistribution rights.
-- Review the generated manual; historical screenshots must be identified and unfinished integrations described accurately.
-- Rebuild and verify all seven release assets after approval; publish only to this repository.
+## Security and distribution evidence
+The image builder removes cloned session keys, machine identity, SSH host keys and random seed and attempts to disable SSH. This is source inspection, not a complete security audit. Repository history credential review, first-boot secret regeneration, privileged helper boundaries, default-password enforcement and diagnostic consent verification remain open.
 
-Public approval remains false until the outstanding distribution gates are verified. Automated CI success is not security or licensing approval.
+The root LICENSE now states original KMD freeware terms. THIRD-PARTY-NOTICES.md preserves third-party rights but is not a complete source offer. Actual OS and Python inventories and RF revisions are recorded inside each image; exact redistribution obligations and corresponding sources still need review. Do not infer permission from successful builds.
+
+The current manual generator no longer appends historical screenshot pages. It generates source-rendered previews and a control inventory. Visual inspection and detailed control instructions remain open; the completed build did not retain downloadable review artifacts.
+
+## Publication
+Keep public_approved false until security, licensing and documentation evidence is verified. Merge through protected branch checks; rebuild and verify seven assets after approval. PowerPoint and video are separate unfinished tutorial deliverables. Automated CI success is not security or licensing approval.

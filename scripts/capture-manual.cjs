@@ -19,7 +19,7 @@ const path=require('node:path');
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='kmd.test'?r.fallback():r.abort());
  const manifest=[];
  async function capture(locator,title){
- await locator.evaluate(e=>{e.hidden=false; e.style.display='block';});
+ await locator.evaluate(e=>{e.hidden=false; if(e.tagName!=='DIALOG') e.style.display='block';});
  const file=String(manifest.length+1).padStart(2,'0')+'.png';
  await locator.screenshot({path:path.join(out,file),animations:'disabled',timeout:15000});
  const controls=await locator.locator('button,input:not([type=hidden]),select,textarea').evaluateAll(es=>es.map(e=>({id:e.id,label:(e.closest('label')?.innerText||e.innerText||e.getAttribute('aria-label')||e.placeholder||e.id||e.name||'').trim().split('\\n')[0],options:e.tagName==='SELECT'?Array.from(e.options).map(o=>o.text):[]})).filter(e=>e.label));

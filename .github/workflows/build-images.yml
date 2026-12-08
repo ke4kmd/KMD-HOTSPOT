@@ -194,6 +194,18 @@ jobs:
             test "$(stat -c%s "KMD-HOTSPOT-$VERSION-${bits}bit.img.xz")" -lt 2147483648
           done
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 7
+      - name: Retain documentation and compliance evidence for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmd-release-review-${{ github.run_id }}
+          path: |
+            output/*.pdf
+            output/README.md
+            output/SHA256SUMS-*.txt
+            review/
+            manual-screens/
+          if-no-files-found: error
+          retention-days: 7
       - name: Publish approved beta directly to this repository
         if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
         env:

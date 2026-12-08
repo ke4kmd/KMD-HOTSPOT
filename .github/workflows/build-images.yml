@@ -156,7 +156,7 @@ jobs:
             mkdir -p output
             sudo env KMD_REVIEW_DIR="$PWD/review/$bits" bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${bits}bit.img"
             sudo chown -R "$(id -u):$(id -g)" output review
-            for inventory in os-packages.tsv python-packages.txt radio-revisions.tsv KMD-LICENSE THIRD-PARTY-NOTICES.md; do
+            for inventory in os-packages.tsv os-source-packages.tsv python-packages.txt radio-revisions.tsv KMD-LICENSE THIRD-PARTY-NOTICES.md; do
               test -s "review/$bits/$inventory"
             done
             rm base.img
@@ -180,7 +180,7 @@ jobs:
       - name: Record package inventories in build log
         run: |
           for bits in 32 64; do
-            for inventory in os-packages.tsv python-packages.txt radio-revisions.tsv; do
+            for inventory in os-packages.tsv os-source-packages.tsv python-packages.txt radio-revisions.tsv; do
               echo "=== $bits bit: $inventory ==="
               cat "review/$bits/$inventory"
             done

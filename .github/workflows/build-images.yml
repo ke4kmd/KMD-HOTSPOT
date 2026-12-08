@@ -185,6 +185,8 @@ jobs:
               cat "review/$bits/$inventory"
             done
           done
+      - name: Verify collected distribution evidence
+        run: python3 scripts/verify-distribution-evidence.py
       - name: Verify complete output
         run: |
           set -euo pipefail

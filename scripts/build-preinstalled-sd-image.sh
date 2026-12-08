@@ -83,6 +83,18 @@ test -d "$TMP/root/usr/share/doc"
 # Include original KMD terms and third-party notice in the installed image.
 install -m 0644 "$BASE/LICENSE" "$TMP/root/usr/share/kmd-release-inventory/KMD-LICENSE"
 install -m 0644 "$BASE/THIRD-PARTY-NOTICES.md" "$TMP/root/usr/share/kmd-release-inventory/THIRD-PARTY-NOTICES.md"
+# Preserve actual installed copyright files and Python distribution license metadata.
+tar -C "$TMP/root" -czf "$TMP/root/usr/share/kmd-release-inventory/os-copyright-notices.tar.gz" --wildcards --no-recursion 'usr/share/doc' 2>/dev/null || true
+# Collect actual copyright files, dereferencing package documentation symlinks.
+find "$TMP/root/usr/share/doc" -mindepth 1 -maxdepth 1 -print0 | while IFS= read -r -d '' doc; do
+  if [[ -f "$doc/copyright" ]]; then
+    install -D -m 0644 "$doc/copyright" "$TMP/root/usr/share/kmd-release-inventory/os-notices/$(basename "$doc").txt"
+  fi
+done
+find "$TMP/root/opt/kmd-hotspot/.venv" -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'METADATA' -o -iname 'NOTICE*' \) -print0 | while IFS= read -r -d '' notice; do
+  rel="${notice#"$TMP/root/opt/kmd-hotspot/.venv/"}"
+  install -D -m 0644 "$notice" "$TMP/root/usr/share/kmd-release-inventory/python-notices/$rel"
+done
 # Export exact package inventories for independent distribution review when requested.
 if [[ -n "${KMD_REVIEW_DIR:-}" ]]; then
   mkdir -p "$KMD_REVIEW_DIR"

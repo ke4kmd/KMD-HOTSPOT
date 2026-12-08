@@ -74,6 +74,9 @@ chroot "$TMP/root" /opt/kmd-hotspot/.venv/bin/pip freeze > "$TMP/root/usr/share/
 for d in "$TMP/root"/usr/local/src/kmd-upstream/*; do
   git -C "$d" rev-parse HEAD | awk -v name="$(basename "$d")" '{print name "\t" $0}'
 done > "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
+# Record source package names and versions, including binary/source version differences.
+chroot "$TMP/root" dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\n' > "$TMP/root/usr/share/kmd-release-inventory/os-source-packages.tsv"
+test -s "$TMP/root/usr/share/kmd-release-inventory/os-source-packages.tsv"
 # Retain installed package copyright notices and upstream source trees for review.
 test -s "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
 test -d "$TMP/root/usr/share/doc"

@@ -21,6 +21,10 @@ for pair in 'MMDVM-Host:MMDVM-Host' 'DMRGateway:DMRGateway' 'YSFClients:YSFClien
   git -C "$SRC/$dir" fetch --depth=1 "https://github.com/g4klx/$repo.git" "${pins[$repo]}"
   git -C "$SRC/$dir" checkout --detach FETCH_HEAD
   test "$(git -C "$SRC/$dir" rev-parse HEAD)" = "${pins[$repo]}"
+  # Preserve the exact tracked source before compilation, including build scripts.
+  mkdir -p /usr/share/kmd-release-inventory/radio-source
+  git -C "$SRC/$dir" archive --format=tar.gz --prefix="$dir/" HEAD > "/usr/share/kmd-release-inventory/radio-source/$dir-${pins[$repo]}.tar.gz"
+  gzip -t "/usr/share/kmd-release-inventory/radio-source/$dir-${pins[$repo]}.tar.gz"
   echo "Building $dir (single job for older Pi boards)..."
   (cd "$SRC/$dir" && make -j1)
 done

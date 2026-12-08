@@ -9,6 +9,10 @@ from .radio import apply, status, logs, RadioError, SERVICES
 
 def main():
     try:
+        # Enforce password change at the privileged boundary, not just in the web UI.
+        if len(sys.argv) > 1 and sys.argv[1] in ('apply', 'tx-measured', 'cal-start', 'tx-auto-start'):
+            if load().get('must_change_password', True):
+                raise RadioError('Change password first')
         if len(sys.argv) == 2 and sys.argv[1] == 'apply':
             with autocal.lock():
                 if autocal.BACKUP.exists(): raise RadioError('Calibration recovery pending')

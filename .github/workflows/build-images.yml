@@ -90,7 +90,7 @@ jobs:
     needs: [release_config, tests]
     if: ${{ github.event.repository.private == false && github.event_name != 'pull_request' }}
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.release_config.outputs.version }}
@@ -228,6 +228,35 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+  publish:
+    needs: [release_config, build]
+    if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.release_config.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-32bit-${{ github.run_id }}
+          path: output
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-64bit-${{ github.run_id }}
+          path: output
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-release-review-${{ github.run_id }}
+          path: retained
+      - name: Assemble and verify release files
+        run: |
+          set -euo pipefail
+          cp retained/output/*.pdf retained/output/README.md output/
+          cd output
+          sha256sum -c SHA256SUMS-32bit.txt
+          sha256sum -c SHA256SUMS-64bit.txt
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 7
       - name: Publish approved beta directly to this repository
         if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
         env:
@@ -241,4 +270,13 @@ jobs:
           if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Approved public beta. Automated image checks passed; community physical hardware testing remains pending."
           gh release upload "$TAG" output/*
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > remote-names.txt
+          (cd output && printf '%s\n' * | sort) > local-names.txt
+          diff -u local-names.txt remote-names.txt
+          mkdir remote
+          gh release download "$TAG" --dir remote
+          for file in output/*; do
+            cmp "$file" "remote/$(basename "$file")"
+          done
           gh release edit "$TAG" --draft=false --prerelease
+          gh release view "$TAG" --json isDraft,isPrerelease --jq '(.isDraft == false) and (.isPrerelease == true)' | grep -qx true

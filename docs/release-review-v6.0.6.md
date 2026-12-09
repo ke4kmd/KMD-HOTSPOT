@@ -14,4 +14,4 @@ The root LICENSE now states MIT open-source terms. THIRD-PARTY-NOTICES.md preser
 The current manual generator no longer appends historical screenshot pages. It generates source-rendered previews and a control inventory. Visual inspection and detailed control instructions remain open; the completed build did not retain downloadable review artifacts.
 
 ## Publication
-Keep public_approved false until security, licensing and documentation evidence is verified. Merge through protected branch checks; rebuild and verify seven assets after approval. PowerPoint and video are separate unfinished tutorial deliverables. Automated CI success is not security or licensing approval.
+Owner authorization is recorded as public_approved=true. This is not certification of security, redistribution compliance or documentation completeness. Verify those separately before merging. Merge through protected branch checks; rebuild and verify seven assets, including byte-for-byte comparison of draft release downloads before publication. PowerPoint and video are separate unfinished tutorial deliverables. Automated CI success is not security or licensing approval.

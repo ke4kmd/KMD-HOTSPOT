@@ -419,3 +419,7 @@ No hardware boot/RF test has been completed for this change.
 
 ## v6.0.4 changes
 Read-only Raspberry Pi model and interface inventory module and two automated tests. Universal boot, modem autodetection, and display identification remain unverified and are not claimed.
+
+## Open-source license
+
+Original KMD code is licensed under the MIT License (see LICENSE). Bundled third-party software retains its own license terms. No paid software license or activation is required. Official repository write access remains controlled by its maintainers.

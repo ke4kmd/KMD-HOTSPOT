@@ -9,7 +9,7 @@ Community testers perform physical Etcher, boot, Wi-Fi and RF tests. Hardware co
 ## Security and distribution evidence
 The image builder removes cloned session keys, machine identity, SSH host keys and random seed and attempts to disable SSH. This is source inspection, not a complete security audit. Repository history credential review, first-boot secret regeneration, privileged helper boundaries, default-password enforcement and diagnostic consent verification remain open.
 
-The root LICENSE now states original KMD freeware terms. THIRD-PARTY-NOTICES.md preserves third-party rights but is not a complete source offer. Actual OS and Python inventories and RF revisions are recorded inside each image; exact redistribution obligations and corresponding sources still need review. Do not infer permission from successful builds.
+The root LICENSE now states MIT open-source terms. THIRD-PARTY-NOTICES.md preserves third-party rights but is not a complete source offer. Actual OS and Python inventories and RF revisions are recorded inside each image; exact redistribution obligations and corresponding sources still need review. Do not infer permission from successful builds.
 
 The current manual generator no longer appends historical screenshot pages. It generates source-rendered previews and a control inventory. Visual inspection and detailed control instructions remain open; the completed build did not retain downloadable review artifacts.
 

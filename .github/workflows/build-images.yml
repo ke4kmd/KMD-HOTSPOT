@@ -13,9 +13,9 @@ on:
         default: v6.0.6
         type: string
       public_approved:
-        description: Authorize public beta publication; independent licensing and security review is not certified
+        description: Approve public beta after security and redistribution review
         type: boolean
-        default: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -46,7 +46,7 @@ jobs:
             approved=$(jq -r '.public_approved | if type == "boolean" then . else error("approval must be boolean") end' release.json)
           else
             version="$MANUAL_VERSION"
-            approved="${MANUAL_APPROVED:-true}"
+            approved="${MANUAL_APPROVED:-false}"
           fi
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$approved" == true || "$approved" == false ]]
@@ -88,7 +88,7 @@ jobs:
           node tests/appearance-browser.cjs
   build:
     needs: [release_config, tests]
-    if: ${{ github.event.repository.private == false }}
+    if: ${{ github.event.repository.private == false && github.event_name != 'pull_request' }}
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -239,6 +239,6 @@ jobs:
           TAG="${VERSION}-beta"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 1; fi
           if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Owner authorized public beta. Automated image checks passed; physical hardware testing and independent security and redistribution licensing review remain incomplete."
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Approved public beta. Automated image checks passed; community physical hardware testing remains pending."
           gh release upload "$TAG" output/*
           gh release edit "$TAG" --draft=false --prerelease

@@ -95,6 +95,15 @@ find "$TMP/root/opt/kmd-hotspot/.venv" -type f \( -iname 'LICENSE*' -o -iname 'C
   rel="${notice#"$TMP/root/opt/kmd-hotspot/.venv/"}"
   install -D -m 0644 "$notice" "$TMP/root/usr/share/kmd-release-inventory/python-notices/$rel"
 done
+# Retain the exact RF compilation and installation recipe with the source archives.
+install -m 0644 "$BASE/scripts/build-radio-stack.sh" "$TMP/root/usr/share/kmd-release-inventory/radio-source/build-radio-stack.sh"
+# Retain configured package repository origins for corresponding-source resolution.
+mkdir -p "$TMP/root/usr/share/kmd-release-inventory/apt-origins"
+for source in "$TMP/root/etc/apt/sources.list" "$TMP/root/etc/apt/sources.list.d/"*.sources "$TMP/root/etc/apt/sources.list.d/"*.list; do
+  [[ -f "$source" ]] || continue
+  install -m 0644 "$source" "$TMP/root/usr/share/kmd-release-inventory/apt-origins/$(basename "$source")"
+done
+# Verify cloned credentials and machine identity are removed below before finalization.
 # Export exact package inventories for independent distribution review when requested.
 if [[ -n "${KMD_REVIEW_DIR:-}" ]]; then
   mkdir -p "$KMD_REVIEW_DIR"
@@ -110,6 +119,10 @@ rm -f "$TMP/root"/etc/ssh/ssh_host_*_key "$TMP/root"/etc/ssh/ssh_host_*_key.pub
 chroot "$TMP/root" systemctl disable ssh.service ssh.socket 2>/dev/null || true
 rm -f "$TMP/root/var/lib/systemd/random-seed"
 rm -rf "$TMP/root/opt/kmd-build"
+test ! -e "$TMP/root/var/lib/kmd-hotspot/session.key"
+test ! -s "$TMP/root/etc/machine-id"
+test ! -e "$TMP/root/var/lib/systemd/random-seed"
+if compgen -G "$TMP/root/etc/ssh/ssh_host_*_key" >/dev/null; then exit 1; fi
 sync
 # Finalize explicitly; any failure prevents publication.
 for ((i=${#MOUNTS[@]}-1;i>=0;i--)); do

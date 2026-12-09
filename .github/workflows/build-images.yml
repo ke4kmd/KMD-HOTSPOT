@@ -208,6 +208,26 @@ jobs:
             manual-screens/
           if-no-files-found: error
           retention-days: 7
+      - name: Retain verified 32-bit flashable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-32bit-${{ github.run_id }}
+          path: |
+            output/*-32bit.img.xz
+            output/SHA256SUMS-32bit.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Retain verified 64-bit flashable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-64bit-${{ github.run_id }}
+          path: |
+            output/*-64bit.img.xz
+            output/SHA256SUMS-64bit.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Publish approved beta directly to this repository
         if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
         env:

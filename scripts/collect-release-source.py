@@ -11,9 +11,30 @@ from urllib.request import urlopen
 from zipfile import ZipFile, ZIP_STORED
 
 
-def download(url, path):
-    subprocess.run(["curl", "--fail", "--location", "--retry", "3", "--proto", "=https",
-                    "--proto-redir", "=https", "--output", str(path), url], check=True)
+def download(item, path):
+    parts = urlsplit(item["url"])
+    if parts.scheme not in ("http", "https"):
+        raise ValueError("Unexpected source protocol")
+    urls = [parts._replace(scheme="https").geturl()]
+    if parts.hostname == "raspbian.raspberrypi.com" and parts.path.startswith("/raspbian/pool/"):
+        pool_path = parts.path.removeprefix("/raspbian")
+        urls = [base + pool_path for base in (
+            "https://archive.raspbian.org/raspbian",
+            "https://mirror.fcix.net/raspbian/raspbian",
+            "https://deb.debian.org/debian",
+        )] + urls
+    for url in urls:
+        result = subprocess.run([
+            "curl", "--fail", "--silent", "--show-error", "--location", "--retry", "2",
+            "--connect-timeout", "10", "--speed-limit", "1024", "--speed-time", "60",
+            "--proto", "=https", "--proto-redir", "=https", "--output", str(path), url,
+        ])
+        if result.returncode or path.stat().st_size != item["size"]:
+            continue
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() == item["sha256"]:
+                return
+    raise ValueError(f"No verified download for {item['name']} from {urls}")
 
 
 def main():
@@ -46,16 +67,11 @@ def main():
         for (digest, name), item in sorted(sources.items()):
             if not re.fullmatch("[0-9a-f]{64}", digest) or Path(name).name != name:
                 raise ValueError(f"Invalid source entry {name}")
-            parts = urlsplit(item["url"])
-            if parts.scheme not in ("http", "https"):
-                raise ValueError("Unexpected source protocol")
+            size = item["size"]
+            if not 0 < size <= 2_000_000_000:
+                raise ValueError(f"Invalid source size for {name}")
             path = Path(temp) / "download"
-            download(parts._replace(scheme="https").geturl(), path)
-            with path.open("rb") as f:
-                actual = hashlib.file_digest(f, "sha256").hexdigest()
-            size = path.stat().st_size
-            if actual != digest or size != item["size"] or size > 2_000_000_000:
-                raise ValueError(f"Invalid source size or checksum for {name}")
+            download(item, path)
             if volume is None or used + size > 2_000_000_000:
                 stack.close()
                 number += 1

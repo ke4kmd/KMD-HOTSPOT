@@ -1,7 +1,7 @@
 {
   "version": "v6.0.6",
   "public_approved": true,
-  "candidate_revision": 6,
+  "candidate_revision": 7,
   "base_images": {
     "32": {
       "url": "https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-05/2026-12-05-raspios-trixie-armhf-lite.img.xz",

@@ -70,10 +70,18 @@ class WebTests(unittest.TestCase):
     def tearDown(self):config.FILE=self.orig;self.temp.cleanup()
     def csrf_from(self,response):
         return re.search(r'name="csrf" value="([^"]+)',response.get_data(as_text=True)).group(1)
-    def login(self):
+    def login(self, change=True):
         page=self.client.get('/login');token=self.csrf_from(page)
         r=self.client.post('/login',data={'csrf':token,'username':'pi-star','password':'raspberry'})
         self.assertEqual(r.status_code,302)
+        page=self.client.get('/setup-password')
+        token=self.csrf_from(page)
+        if not change:
+            return token
+        new='local-station-password'
+        self.assertEqual(self.client.post('/setup-password',data={'csrf':token,'new':new,'confirm':new}).status_code,302)
+        token=self.csrf_from(self.client.get('/login'))
+        self.client.post('/login',data={'csrf':token,'username':'pi-star','password':new})
         page=self.client.get('/');self.assertEqual(page.status_code,200)
         return re.search(r'name="csrf-token" content="([^"]+)',page.get_data(as_text=True)).group(1)
     def test_login_and_protected_api(self):
@@ -84,7 +92,9 @@ class WebTests(unittest.TestCase):
         self.assertEqual(r.status_code,200)
         self.assertEqual(r.json['config']['callsign'],'KE4KMD')
     def test_password_change_required(self):
-        token=self.login()
+        token=self.login(change=False)
+        self.assertEqual(self.client.get('/').location, '/setup-password')
+        self.assertEqual(self.client.get('/api/status').status_code,403)
         r=self.client.post('/api/apply',json={},headers={'X-CSRF-Token':token})
         self.assertEqual(r.status_code,403)
     def test_invalid_profile(self):

@@ -36,7 +36,7 @@ mkdir -p "$TMP/root/run"; mount -t tmpfs tmpfs "$TMP/root/run"; MOUNTS+=("$TMP/r
 # DNS for apt/pip at build time, never on first boot.
 # Preserve target DNS configuration and restore it after build.
 if [[ -e "$TMP/root/etc/resolv.conf" || -L "$TMP/root/etc/resolv.conf" ]]; then
-  cp -aL "$TMP/root/etc/resolv.conf" "$TMP/original-resolv.conf" || true
+  cp -a "$TMP/root/etc/resolv.conf" "$TMP/original-resolv.conf"
 fi
 rm -f "$TMP/root/etc/resolv.conf"
 cp -L /etc/resolv.conf "$TMP/root/etc/resolv.conf"
@@ -56,9 +56,6 @@ for binary in MMDVM-Host DMRGateway YSFGateway P25Gateway NXDNGateway; do
   [[ -x "$TMP/root/usr/local/bin/$binary" ]] || { echo "Missing RF executable: $binary" >&2; exit 1; }
 done
 rm -f "$TMP/root/usr/sbin/policy-rc.d"
-if [[ -f "$TMP/original-resolv.conf" ]]; then
-  cp "$TMP/original-resolv.conf" "$TMP/root/etc/resolv.conf"
-fi
 # The application and its dependencies are already installed; disable legacy first-boot installer.
 rm -f "$TMP/root/etc/systemd/system/multi-user.target.wants/kmd-firstboot.service"
 chroot "$TMP/root" /bin/bash -c 'cd /opt/kmd-hotspot && .venv/bin/python -c "import flask, waitress, kmd.web"'  
@@ -70,7 +67,7 @@ mkdir -p "$TMP/root/var/lib/kmd-hotspot"; touch "$TMP/root/var/lib/kmd-hotspot/i
 # Record actual bundled package versions and upstream revisions for review.
 mkdir -p "$TMP/root/usr/share/kmd-release-inventory"
 chroot "$TMP/root" dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > "$TMP/root/usr/share/kmd-release-inventory/os-packages.tsv"
-chroot "$TMP/root" /opt/kmd-hotspot/.venv/bin/pip freeze > "$TMP/root/usr/share/kmd-release-inventory/python-packages.txt"
+chroot "$TMP/root" /opt/kmd-hotspot/.venv/bin/pip freeze --all > "$TMP/root/usr/share/kmd-release-inventory/python-packages.txt"
 for d in "$TMP/root"/usr/local/src/kmd-upstream/*; do
   git -C "$d" rev-parse HEAD | awk -v name="$(basename "$d")" '{print name "\t" $0}'
 done > "$TMP/root/usr/share/kmd-release-inventory/radio-revisions.tsv"
@@ -83,8 +80,6 @@ test -d "$TMP/root/usr/share/doc"
 # Include original KMD terms and third-party notice in the installed image.
 install -m 0644 "$BASE/LICENSE" "$TMP/root/usr/share/kmd-release-inventory/KMD-LICENSE"
 install -m 0644 "$BASE/THIRD-PARTY-NOTICES.md" "$TMP/root/usr/share/kmd-release-inventory/THIRD-PARTY-NOTICES.md"
-# Preserve actual installed copyright files and Python distribution license metadata.
-tar -C "$TMP/root" -czf "$TMP/root/usr/share/kmd-release-inventory/os-copyright-notices.tar.gz" --wildcards --no-recursion 'usr/share/doc' 2>/dev/null || true
 # Collect actual copyright files, dereferencing package documentation symlinks.
 find "$TMP/root/usr/share/doc" -mindepth 1 -maxdepth 1 -print0 | while IFS= read -r -d '' doc; do
   if [[ -f "$doc/copyright" ]]; then
@@ -103,6 +98,28 @@ for source in "$TMP/root/etc/apt/sources.list" "$TMP/root/etc/apt/sources.list.d
   [[ -f "$source" ]] || continue
   install -m 0644 "$source" "$TMP/root/usr/share/kmd-release-inventory/apt-origins/$(basename "$source")"
 done
+# Enable source indexes just for this build, preserving the installed APT configuration.
+chroot "$TMP/root" /bin/bash -e <<'SOURCE'
+mkdir -p /tmp/kmd-apt
+shopt -s nullglob
+for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+  [[ -f "$file" ]] || continue
+  sed -nE 's/^[[:space:]]*deb[[:space:]]+/deb-src /p' "$file" >> /tmp/kmd-apt/source.list
+done
+for file in /etc/apt/sources.list.d/*.sources; do
+  sed -E 's/^Types:.*$/Types: deb-src/' "$file" > "/tmp/kmd-apt/$(basename "$file")"
+done
+export APT_CONFIG=/tmp/kmd-apt.conf
+printf 'Dir::Etc::sourcelist "/dev/null";\nDir::Etc::sourceparts "/tmp/kmd-apt";\nDir::State::lists "/tmp/kmd-apt-lists";\n' > "$APT_CONFIG"
+mkdir -p /tmp/kmd-apt-lists/partial
+apt-get -o APT::Update::Error-Mode=any update
+python3 /opt/kmd-build/scripts/source-manifest.py /usr/share/kmd-release-inventory
+rm -rf /tmp/kmd-apt /tmp/kmd-apt.conf /tmp/kmd-apt-lists
+SOURCE
+rm -f "$TMP/root/etc/resolv.conf"
+if [[ -e "$TMP/original-resolv.conf" || -L "$TMP/original-resolv.conf" ]]; then
+  cp -a "$TMP/original-resolv.conf" "$TMP/root/etc/resolv.conf"
+fi
 # Verify cloned credentials and machine identity are removed below before finalization.
 # Export exact package inventories for independent distribution review when requested.
 if [[ -n "${KMD_REVIEW_DIR:-}" ]]; then
@@ -116,7 +133,12 @@ truncate -s 0 "$TMP/root/etc/machine-id"
 if [[ -f "$TMP/root/var/lib/dbus/machine-id" && ! -L "$TMP/root/var/lib/dbus/machine-id" ]]; then rm -f "$TMP/root/var/lib/dbus/machine-id"; fi
 rm -f "$TMP/root"/etc/ssh/ssh_host_*_key "$TMP/root"/etc/ssh/ssh_host_*_key.pub
 # SSH remains disabled in the distributed image; local administrators may enable it after provisioning unique keys.
-chroot "$TMP/root" systemctl disable ssh.service ssh.socket 2>/dev/null || true
+for unit in ssh.service ssh.socket; do
+  if chroot "$TMP/root" systemctl cat "$unit" >/dev/null 2>&1; then
+    chroot "$TMP/root" systemctl disable "$unit"
+    if chroot "$TMP/root" systemctl is-enabled --quiet "$unit"; then exit 1; fi
+  fi
+done
 rm -f "$TMP/root/var/lib/systemd/random-seed"
 rm -rf "$TMP/root/opt/kmd-build"
 test ! -e "$TMP/root/var/lib/kmd-hotspot/session.key"

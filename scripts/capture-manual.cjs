@@ -14,7 +14,7 @@ const path=require('node:path');
  return route.fulfill({path:file});
  }
  if(p==='/api'||p.startsWith('/api/'))return route.fulfill({status:503,contentType:'application/json',body:'{"error":"Documentation preview: no hardware"}'});
- return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(out,p==='/login'?'login.html':p==='/recovery'?'recovery.html':'index.html'),'utf8')});
+ return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(out,p==='/login'?'login.html':p==='/setup-password'?'setup-password.html':p==='/recovery'?'recovery.html':'index.html'),'utf8')});
  });
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='kmd.test'?r.fallback():r.abort());
  const manifest=[];
@@ -25,7 +25,7 @@ const path=require('node:path');
  const controls=await locator.locator('button,input:not([type=hidden]),select,textarea').evaluateAll(es=>es.map(e=>({id:e.id,label:(e.closest('label')?.innerText||e.innerText||e.getAttribute('aria-label')||e.placeholder||e.id||e.name||'').trim().split('\\n')[0],options:e.tagName==='SELECT'?Array.from(e.options).map(o=>o.text):[]})).filter(e=>e.label));
  manifest.push({title,file,controls});
  }
- for(const [url,title] of [['/login','Sign in'],['/recovery','Password recovery']]){
+ for(const [url,title] of [['/login','Sign in'],['/setup-password','First sign-in password'],['/recovery','Password recovery']]){
  await page.goto('http://kmd.test'+url);await capture(page.locator('body'),title);
  }
  await page.goto('http://kmd.test/');

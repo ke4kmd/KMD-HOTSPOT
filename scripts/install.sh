@@ -76,8 +76,9 @@ rm -f /etc/nginx/sites-enabled/default
 ln -sfn /etc/nginx/sites-available/kmd-hotspot /etc/nginx/sites-enabled/kmd-hotspot
 nginx -t
 if [[ "${KMD_IMAGE_BUILD:-0}" == "1" ]]; then
-  echo kmdhotspot > /etc/hostname
-  sed -i "s/\bpi-star\b/kmdhotspot/g" /etc/hosts || true
+  echo pi-star > /etc/hostname
+  sed -i '/^127\.0\.1\.1[[:space:]]/d' /etc/hosts
+  printf '127.0.1.1\tpi-star\n' >> /etc/hosts
 else
   hostnamectl set-hostname kmdhotspot
   sed -i "s/\bpi-star\b/kmdhotspot/g" /etc/hosts || true

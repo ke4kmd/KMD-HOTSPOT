@@ -116,6 +116,7 @@ jobs:
               for name, context in [
                   ('index', dict(initial={'must_change_password': True}, modes=MODES, networks=DMR_NETWORKS)),
                   ('login', dict(error='')),
+                  ('setup-password', dict(error='')),
                   ('recovery', dict(message='', reset=False)),
               ]:
                   Path('manual-screens', name+'.html').write_text(render_template(name+'.html', csrf='documentation-preview', **context), encoding='utf-8')
@@ -140,9 +141,11 @@ jobs:
         run: |
           set -euo pipefail
           for bits in 32 64; do
-            os=raspios_lite_armhf
-            if [[ "$bits" == 64 ]]; then os=raspios_lite_arm64; fi
-            curl -fL --retry 3 "https://downloads.raspberrypi.com/${os}_latest" -o base.img.xz
+            url=$(jq -er --arg bits "$bits" '.base_images[$bits].url' release.json)
+            digest=$(jq -er --arg bits "$bits" '.base_images[$bits].sha256' release.json)
+            [[ "$url" == https://downloads.raspberrypi.com/* && "$digest" =~ ^[0-9a-f]{64}$ ]]
+            curl --fail --location --retry 3 "$url" -o base.img.xz
+            printf '%s  base.img.xz\n' "$digest" | sha256sum --check --strict -
             xz -d base.img.xz
             truncate -s +4G base.img
             sudo parted -s base.img resizepart 2 100%
@@ -228,8 +231,28 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+  source:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-release-review-${{ github.run_id }}
+          path: retained
+      - name: Collect and verify exact source downloads
+        run: python3 scripts/collect-release-source.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kmd-source-${{ github.run_id }}
+          path: source-assets/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
   publish:
-    needs: [release_config, build]
+    needs: [release_config, build, source]
     if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
     permissions:
       contents: write
@@ -249,6 +272,10 @@ jobs:
         with:
           name: kmd-release-review-${{ github.run_id }}
           path: retained
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-source-${{ github.run_id }}
+          path: source-assets
       - name: Assemble and verify release files
         run: |
           set -euo pipefail
@@ -266,17 +293,25 @@ jobs:
           set -euo pipefail
           test "${{ github.event.repository.private }}" = false
           TAG="${VERSION}-beta"
-          if gh release view "$TAG" >/dev/null 2>&1; then exit 1; fi
-          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Approved public beta. Automated image checks passed; community physical hardware testing remains pending."
-          gh release upload "$TAG" output/*
+          (cd source-assets && sha256sum -c SHA256SUMS-source.txt)
+          # Only resume drafts created for this exact commit. Recheck every downloaded asset.
+          existing=$(gh release list --limit 1000 --json tagName --jq ".[] | select(.tagName == \"$TAG\")")
+          if [[ -n "$existing" ]]; then
+            gh release view "$TAG" --json isDraft,targetCommitish | jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' >/dev/null
+          else
+            if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Flash the image for your Pi using balenaEtcher. Each architecture has a SHA-256 checksum. The source index and numbered source archives accompany the images. Community physical hardware testing is pending."
+          fi
+          gh release upload "$TAG" output/* source-assets/* --clobber
           gh release view "$TAG" --json assets --jq '.assets[].name' | sort > remote-names.txt
-          (cd output && printf '%s\n' * | sort) > local-names.txt
+          find output source-assets -type f -printf '%f\n' | sort > local-names.txt
           diff -u local-names.txt remote-names.txt
           mkdir remote
-          gh release download "$TAG" --dir remote
-          for file in output/*; do
-            cmp "$file" "remote/$(basename "$file")"
+          for file in output/* source-assets/*; do
+            name=$(basename "$file")
+            gh release download "$TAG" --pattern "$name" --dir remote
+            cmp "$file" "remote/$name"
+            rm -- "remote/$name"
           done
           gh release edit "$TAG" --draft=false --prerelease
           gh release view "$TAG" --json isDraft,isPrerelease --jq '(.isDraft == false) and (.isPrerelease == true)' | grep -qx true

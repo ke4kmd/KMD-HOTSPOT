@@ -1,0 +1,26 @@
+[
+  {
+    "sha256": "4bc35ba286891589d8ed9368da3d81db2a4d387144919850e4ea8e9ae2cf0364",
+    "size": 3712,
+    "name": "dbus_1.16.2-2.dsc",
+    "url": "https://deb.debian.org/debian/pool/main/d/dbus/dbus_1.16.2-2.dsc"
+  },
+  {
+    "sha256": "0ba2a1a4b16afe7bceb2c07e9ce99a8c2c3508e5dec290dbb643384bd6beb7e2",
+    "size": 1115644,
+    "name": "dbus_1.16.2.orig.tar.xz",
+    "url": "https://deb.debian.org/debian/pool/main/d/dbus/dbus_1.16.2.orig.tar.xz"
+  },
+  {
+    "sha256": "108723e6bb2b0655abcb8ec7b06d27918bd7ac215f835ba086b45f9780cb529b",
+    "size": 833,
+    "name": "dbus_1.16.2.orig.tar.xz.asc",
+    "url": "https://deb.debian.org/debian/pool/main/d/dbus/dbus_1.16.2.orig.tar.xz.asc"
+  },
+  {
+    "sha256": "f774fe3bd1ac24265e17c70999bfa26a92a15f2fb72e1fb8c64fa5d436fb9119",
+    "size": 66364,
+    "name": "dbus_1.16.2-2.debian.tar.xz",
+    "url": "https://deb.debian.org/debian/pool/main/d/dbus/dbus_1.16.2-2.debian.tar.xz"
+  }
+]

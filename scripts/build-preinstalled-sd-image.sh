@@ -46,6 +46,20 @@ if ! chroot "$TMP/root" /usr/bin/env KMD_IMAGE_BUILD=1 /bin/bash -c 'cd /opt/kmd
   echo 'Image provisioning failed. Verify compatible ARM chroot/binfmt, internet, and available root filesystem space.' >&2
   exit 1
 fi
+# Refresh installed binaries from the source families superseded since the base image.
+chroot "$TMP/root" /usr/bin/env DEBIAN_FRONTEND=noninteractive /bin/bash -euo pipefail <<'PACKAGES'
+if dpkg-query -W -f='${db:Status-Status}' rpi-connect-lite 2>/dev/null | grep -qx installed; then
+  # Optional remote-access client has no matching published source. Refuse collateral removals.
+  removals=$(LC_ALL=C apt-get -s purge rpi-connect-lite | awk '/^(Remv|Purg) / {print $2}')
+  [[ "$removals" == rpi-connect-lite ]]
+  apt-get purge -y rpi-connect-lite
+fi
+installed=$(dpkg-query -W -f='${db:Status-Status}\t${source:Package}\t${binary:Package}\n')
+mapfile -t refresh < <(awk '$1=="installed" && ($2=="firmware-nonfree" || $2=="glibc" || $2=="wpa") {print $3}' <<< "$installed")
+if (( ${#refresh[@]} )); then
+  apt-get install -y --only-upgrade --no-remove "${refresh[@]}"
+fi
+PACKAGES
 # Install and verify core RF programs DURING IMAGE BUILD, not on the first boot.
 # The build intentionally fails if any required upstream program is unavailable.
 if ! chroot "$TMP/root" /usr/bin/env DEBIAN_FRONTEND=noninteractive /bin/bash -c 'cd /opt/kmd-build && bash scripts/build-radio-stack.sh'; then

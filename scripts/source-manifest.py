@@ -44,6 +44,11 @@ def main(root):
                 packages[key] = files
             if reader.wait():
                 raise RuntimeError(f"Cannot read {index['Filename']}")
+    # Raspbian can omit the unchanged Debian dbus source from its own index.
+    dbus = ("dbus", "1.16.2-2")
+    if dbus in required and dbus not in packages:
+        pinned = Path(__file__).with_name("dbus-1.16.2-2-source.json")
+        packages[dbus] = json.loads(pinned.read_text())
     missing = sorted(required - packages.keys())
     if missing:
         raise SystemExit(f"Missing exact OS source versions: {missing}")

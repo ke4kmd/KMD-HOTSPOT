@@ -48,9 +48,14 @@ def create_app(testing=False):
     def require_auth(fn):
         @wraps(fn)
         def wrapped(*args,**kwargs):
-            if not session.get('auth') or session.get('auth_version') != auth_version(load()):
+            config = load() if session.get('auth') else None
+            if config is None or session.get('auth_version') != auth_version(config):
                 if request.path.startswith('/api/'): return jsonify(error='Sign in required'),401
                 return redirect(url_for('login'))
+            if config.get('must_change_password', True) and request.endpoint not in ('setup_password', 'password', 'logout'):
+                if request.path.startswith('/api/'):
+                    return jsonify(error='Set a new dashboard password before using the hotspot'), 403
+                return redirect(url_for('setup_password'))
             return fn(*args,**kwargs)
         return wrapped
 
@@ -97,6 +102,27 @@ def create_app(testing=False):
             failures.append(now);FAILED[ip]=failures
             error='Incorrect username or password'
         return render_template('login.html',error=error,csrf=token)
+
+    @app.route('/setup-password', methods=['GET', 'POST'])
+    @require_auth
+    def setup_password():
+        config = load()
+        if not config.get('must_change_password', True):
+            return redirect(url_for('index'))
+        error = ''
+        if request.method == 'POST':
+            new = request.form.get('new', '')
+            if not 12 <= len(new) <= 256 or new != request.form.get('confirm'):
+                error = 'Enter matching passwords of 12 to 256 characters.'
+            elif check_password_hash(config['password_hash'], new):
+                error = 'Choose a different password.'
+            else:
+                config['password_hash'] = generate_password_hash(new)
+                config['must_change_password'] = False
+                save(config)
+                session.clear()
+                return redirect(url_for('login'))
+        return render_template('setup-password.html', csrf=csrf(), error=error)
 
     @app.route('/forgot-password',methods=['GET','POST'])
     def forgot_password():

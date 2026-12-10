@@ -56,6 +56,14 @@ server {
     client_max_body_size 32k;
     add_header X-Content-Type-Options nosniff always;
     location / {
+        # Default dashboard access is limited to local/private IPv4 networks.
+        # Administrators may explicitly configure other trusted subnets.
+        allow 127.0.0.1;
+        allow 10.0.0.0/8;
+        allow 172.16.0.0/12;
+        allow 192.168.0.0/16;
+        allow 169.254.0.0/16;
+        deny all;
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -68,8 +76,9 @@ rm -f /etc/nginx/sites-enabled/default
 ln -sfn /etc/nginx/sites-available/kmd-hotspot /etc/nginx/sites-enabled/kmd-hotspot
 nginx -t
 if [[ "${KMD_IMAGE_BUILD:-0}" == "1" ]]; then
-  echo kmdhotspot > /etc/hostname
-  sed -i "s/\bpi-star\b/kmdhotspot/g" /etc/hosts || true
+  echo pi-star > /etc/hostname
+  sed -i '/^127\.0\.1\.1[[:space:]]/d' /etc/hosts
+  printf '127.0.1.1\tpi-star\n' >> /etc/hosts
 else
   hostnamectl set-hostname kmdhotspot
   sed -i "s/\bpi-star\b/kmdhotspot/g" /etc/hosts || true

@@ -1,12 +1,21 @@
-KMD HOTSPOT SOFTWARE — Proprietary Freeware License
+MIT License
 
-Copyright (c) 2026 KMD HOTSPOT SOFTWARE rights holder. All rights reserved except as expressly granted below.
+Copyright (c) 2026 KMD HOTSPOT SOFTWARE rights holder
 
-Scope: This license applies only to original KMD code and materials for which the KMD rights holder has authority to grant these permissions. Third-party materials remain subject to their own licenses; this license does not limit any rights granted by those licenses.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Permission is granted, without charge, to download, install, run and evaluate unmodified official KMD software, including beta releases, and to view its publicly available source code. Normal configuration, including dashboard appearance and radio settings, is permitted.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Except as permitted by applicable law, third-party licenses or GitHub's applicable terms, no permission is granted to modify, distribute modified versions of, sell, sublicense or redistribute original KMD materials without prior written permission from the rights holder. Public availability does not constitute an open-source license. Nothing here restricts rights that cannot lawfully be waived.
-
-THE ORIGINAL KMD SOFTWARE IS PROVIDED AS IS, WITHOUT WARRANTY, TO THE EXTENT PERMITTED BY LAW. BETA SOFTWARE MAY CONTAIN DEFECTS. TO THE EXTENT PERMITTED BY LAW, THE RIGHTS HOLDER IS NOT LIABLE FOR DAMAGES ARISING FROM USE OF THE SOFTWARE.
-
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

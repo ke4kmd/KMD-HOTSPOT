@@ -26,6 +26,8 @@ $('appearancePreset').addEventListener('change',()=>{const p=$('appearancePreset
 fields.forEach(f=>$('appearance'+f).addEventListener('input',()=>{$('appearancePreset').value='custom';preview();}));
 $('appearanceSave').addEventListener('click',()=>{const t=draft();if(valid(t))store(t);});
 $('appearanceReset').addEventListener('click',()=>{populate(original());preview();});
-$('appearanceCancel').addEventListener('click',()=>dialog.close());
+function cancelPreview(){apply(saved);dialog.close();}
+$('appearanceCancel').addEventListener('click',cancelPreview);
+dialog.addEventListener('cancel',event=>{event.preventDefault();cancelPreview();});
 dialog.addEventListener('close',()=>apply(saved));
 })();

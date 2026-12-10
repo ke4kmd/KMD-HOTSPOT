@@ -1,5 +1,15 @@
 {
   "version": "v6.0.6",
-  "public_approved": false,
-  "candidate_revision": 4
+  "public_approved": true,
+  "candidate_revision": 5,
+  "base_images": {
+    "32": {
+      "url": "https://downloads.raspberrypi.com/raspios_lite_armhf/images/raspios_lite_armhf-2026-12-05/2026-12-05-raspios-trixie-armhf-lite.img.xz",
+      "sha256": "a3bd6287d0f0339cbad198804e87f6f4d10ba6449e4c6aae10388abfaa70a1af"
+    },
+    "64": {
+      "url": "https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-09/2026-12-09-raspios-trixie-arm64-lite.img.xz",
+      "sha256": "9ef57500574c86ea001b4eb9ccadd04757de7dccf6ab752621c254c54a396e87"
+    }
+  }
 }

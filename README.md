@@ -2,6 +2,14 @@
 
 Adds browser-local dashboard color schemes, custom color pickers, contrast validation and restore/cancel controls. Appearance settings do not alter RF settings. Public distribution remains blocked pending security and redistribution review. Automated tests and new image builds must pass. Physical flashing, boot and RF operation are not certified. Historical documentation below retains its original version labels. Live callbook lookup, network metadata, full offline flags, digital vocoder integration, packet recovery, Wi-Fi setup UI and diagnostic receiver remain incomplete.
 
+## Installing the v6.0.6 BETA
+
+Open the v6.0.6-beta release assets. Select the 32-bit or 64-bit .img.xz for your Pi and the matching SHA256SUMS file. Compare the SHA-256 of the compressed download, then flash it directly with balenaEtcher and complete validation. Both images contain the operating system, dashboard and core radio executables. Back up the SD card before flashing.
+
+Connect Ethernet to a DHCP router and open http://pi-star.local/ or the address your router assigned. For 2.4 GHz Wi-Fi setup, put a unique password (12–63 letters, digits, underscores or hyphens) in kmd-setup-password.txt on the boot partition before powering up. Join KMD-HOTSPOT with that password and open http://192.168.50.1/ . Sign in as pi-star with the initial dashboard password raspberry. Set a personal dashboard password and sign in again before configuring the hotspot.
+
+KMD-source-index.zip lists source versions and SHA-256 digests by architecture. Unzip the numbered source volumes for the archives referenced by that index. The two flashable images and three documentation files are separate downloads. Physical Pi/MMDVM compatibility, RF behavior and Wi-Fi operation require community testing.
+
 # v6.0.5 Public Beta — release preparation
 
 Community testers perform physical flashing, boot, Wi-Fi and RF validation. Automated image integrity checks remain required. Back up existing cards; do not rely on this beta for emergency communications. LAN only; change default credentials immediately.
@@ -419,3 +427,7 @@ No hardware boot/RF test has been completed for this change.
 
 ## v6.0.4 changes
 Read-only Raspberry Pi model and interface inventory module and two automated tests. Universal boot, modem autodetection, and display identification remain unverified and are not claimed.
+
+## Open-source license
+
+Original KMD code is licensed under the MIT License (see LICENSE). Bundled third-party software retains its own license terms. No paid software license or activation is required. Official repository write access remains controlled by its maintainers.

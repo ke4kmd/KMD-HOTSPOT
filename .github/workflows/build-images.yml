@@ -5,7 +5,6 @@ on:
     paths: ['release.json']
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/build-images.yml', 'scripts/**', 'release.json']
   workflow_dispatch:
     inputs:
       version:
@@ -14,7 +13,7 @@ on:
         default: v6.0.6
         type: string
       public_approved:
-        description: Approve security and redistribution licensing review for public beta; physical testing may be performed by community testers
+        description: Approve public beta after security and redistribution review
         type: boolean
         default: false
 permissions:
@@ -66,9 +65,16 @@ jobs:
         python: ['3.9', '3.12']
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: Scan repository history for credential patterns
+        if: matrix.python == '3.12'
+        run: |
+          git fetch --unshallow --no-tags origin
+          python3 scripts/audit-history.py
       - run: pip install -r requirements.txt 'pytest==8.4.2'
       - run: python -m compileall -q kmd tests
       - run: python -m pytest -v tests
@@ -82,21 +88,42 @@ jobs:
           node tests/appearance-browser.cjs
   build:
     needs: [release_config, tests]
-    if: ${{ github.event.repository.private == false }}
+    if: ${{ github.event.repository.private == false && github.event_name != 'pull_request' }}
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.release_config.outputs.version }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Generate release documentation
         shell: bash
         run: |
           set -euo pipefail
           python3 -m venv /tmp/kmd-docs
           /tmp/kmd-docs/bin/pip install 'reportlab==4.4.4' 'pypdf==6.1.3'
+          /tmp/kmd-docs/bin/pip install -r requirements.txt
+          mkdir -p manual-screens
+          /tmp/kmd-docs/bin/python - <<'PY'
+          from pathlib import Path
+          from flask import Flask, render_template
+          from kmd.config import MODES, DMR_NETWORKS
+          app = Flask(__name__, template_folder=str(Path('templates').resolve()))
+          with app.test_request_context('/'):
+              for name, context in [
+                  ('index', dict(initial={'must_change_password': True}, modes=MODES, networks=DMR_NETWORKS)),
+                  ('login', dict(error='')),
+                  ('setup-password', dict(error='')),
+                  ('recovery', dict(message='', reset=False)),
+              ]:
+                  Path('manual-screens', name+'.html').write_text(render_template(name+'.html', csrf='documentation-preview', **context), encoding='utf-8')
+          PY
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node scripts/capture-manual.cjs
           /tmp/kmd-docs/bin/python scripts/generate-release-pdfs.py "$VERSION"
       - name: Validate version and documentation
         run: |
@@ -114,9 +141,11 @@ jobs:
         run: |
           set -euo pipefail
           for bits in 32 64; do
-            os=raspios_lite_armhf
-            if [[ "$bits" == 64 ]]; then os=raspios_lite_arm64; fi
-            curl -fL --retry 3 "https://downloads.raspberrypi.com/${os}_latest" -o base.img.xz
+            url=$(jq -er --arg bits "$bits" '.base_images[$bits].url' release.json)
+            digest=$(jq -er --arg bits "$bits" '.base_images[$bits].sha256' release.json)
+            [[ "$url" == https://downloads.raspberrypi.com/* && "$digest" =~ ^[0-9a-f]{64}$ ]]
+            curl --fail --location --retry 3 "$url" -o base.img.xz
+            printf '%s  base.img.xz\n' "$digest" | sha256sum --check --strict -
             xz -d base.img.xz
             truncate -s +4G base.img
             sudo parted -s base.img resizepart 2 100%
@@ -128,8 +157,11 @@ jobs:
             sudo losetup -d "$loop"
             trap - EXIT
             mkdir -p output
-            sudo bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${bits}bit.img"
-            sudo chown -R "$(id -u):$(id -g)" output
+            sudo env KMD_REVIEW_DIR="$PWD/review/$bits" bash scripts/build-preinstalled-sd-image.sh base.img "output/KMD-HOTSPOT-$VERSION-${bits}bit.img"
+            sudo chown -R "$(id -u):$(id -g)" output review
+            for inventory in os-packages.tsv os-source-packages.tsv python-packages.txt radio-revisions.tsv KMD-LICENSE THIRD-PARTY-NOTICES.md; do
+              test -s "review/$bits/$inventory"
+            done
             rm base.img
             for image in output/*.img; do
               sudo sfdisk --verify "$image"
@@ -148,6 +180,16 @@ jobs:
             (cd output && sha256sum "KMD-HOTSPOT-$VERSION-${bits}bit.img.xz" > "SHA256SUMS-${bits}bit.txt")
             cp README.md KMD-HOTSPOT-$VERSION-README.pdf KMD-HOTSPOT-$VERSION-COMPLETE-UPDATED-USER-MANUAL.pdf output/
           done
+      - name: Record package inventories in build log
+        run: |
+          for bits in 32 64; do
+            for inventory in os-packages.tsv os-source-packages.tsv python-packages.txt radio-revisions.tsv; do
+              echo "=== $bits bit: $inventory ==="
+              cat "review/$bits/$inventory"
+            done
+          done
+      - name: Verify collected distribution evidence
+        run: python3 scripts/verify-distribution-evidence.py
       - name: Verify complete output
         run: |
           set -euo pipefail
@@ -157,6 +199,91 @@ jobs:
             test "$(stat -c%s "KMD-HOTSPOT-$VERSION-${bits}bit.img.xz")" -lt 2147483648
           done
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 7
+      - name: Retain documentation and compliance evidence for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmd-release-review-${{ github.run_id }}
+          path: |
+            output/*.pdf
+            output/README.md
+            output/SHA256SUMS-*.txt
+            review/
+            manual-screens/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain verified 32-bit flashable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-32bit-${{ github.run_id }}
+          path: |
+            output/*-32bit.img.xz
+            output/SHA256SUMS-32bit.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Retain verified 64-bit flashable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-64bit-${{ github.run_id }}
+          path: |
+            output/*-64bit.img.xz
+            output/SHA256SUMS-64bit.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  source:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-release-review-${{ github.run_id }}
+          path: retained
+      - name: Collect and verify exact source downloads
+        run: python3 scripts/collect-release-source.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kmd-source-${{ github.run_id }}
+          path: source-assets/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    needs: [release_config, build, source]
+    if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.release_config.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-32bit-${{ github.run_id }}
+          path: output
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-${{ env.VERSION }}-64bit-${{ github.run_id }}
+          path: output
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-release-review-${{ github.run_id }}
+          path: retained
+      - uses: actions/download-artifact@v4
+        with:
+          name: kmd-source-${{ github.run_id }}
+          path: source-assets
+      - name: Assemble and verify release files
+        run: |
+          set -euo pipefail
+          cp retained/output/*.pdf retained/output/README.md output/
+          cd output
+          sha256sum -c SHA256SUMS-32bit.txt
+          sha256sum -c SHA256SUMS-64bit.txt
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 7
       - name: Publish approved beta directly to this repository
         if: ${{ github.ref == 'refs/heads/main' && needs.release_config.outputs.approved == 'true' }}
         env:
@@ -165,8 +292,26 @@ jobs:
         run: |
           set -euo pipefail
           test "${{ github.event.repository.private }}" = false
-          if gh release view "$VERSION" >/dev/null 2>&1; then exit 1; fi
-          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" >/dev/null 2>&1; then exit 1; fi
-          gh release create "$VERSION" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION — Public Beta" --notes "Automated image checks passed; physical hardware testing remains pending."
-          gh release upload "$VERSION" output/*
-          gh release edit "$VERSION" --draft=false --prerelease
+          TAG="${VERSION}-beta"
+          (cd source-assets && sha256sum -c SHA256SUMS-source.txt)
+          # Only resume drafts created for this exact commit. Recheck every downloaded asset.
+          existing=$(gh release list --limit 1000 --json tagName --jq ".[] | select(.tagName == \"$TAG\")")
+          if [[ -n "$existing" ]]; then
+            gh release view "$TAG" --json isDraft,targetCommitish | jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' >/dev/null
+          else
+            if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Flash the image for your Pi using balenaEtcher. Each architecture has a SHA-256 checksum. The source index and numbered source archives accompany the images. Community physical hardware testing is pending."
+          fi
+          gh release upload "$TAG" output/* source-assets/* --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > remote-names.txt
+          find output source-assets -type f -printf '%f\n' | sort > local-names.txt
+          diff -u local-names.txt remote-names.txt
+          mkdir remote
+          for file in output/* source-assets/*; do
+            name=$(basename "$file")
+            gh release download "$TAG" --pattern "$name" --dir remote
+            cmp "$file" "remote/$name"
+            rm -- "remote/$name"
+          done
+          gh release edit "$TAG" --draft=false --prerelease
+          gh release view "$TAG" --json isDraft,isPrerelease --jq '(.isDraft == false) and (.isPrerelease == true)' | grep -qx true

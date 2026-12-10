@@ -1,17 +1,9 @@
-# v6.0.6 public beta release review
+# v6.0.6 public beta build and review
 
-## Verified automated checks
-GitHub Actions run 47672027015 passed Python 3.9 and 3.12, browser appearance checks, both SD image builds, checksum and simulated readback checks, and PDF generation. Publication was skipped. The public-only workflow was merged in de5b1918fa9dbe3ceb323628bc3383eafc9c2c04.
+Release configuration records owner authorization. PR run 44 passed the Python 3.9 and 3.12 checks and browser appearance checks. That run skipped SD generation and publication. The checks below apply to the subsequent release build.
 
-## Public beta policy
-Physical flash, boot, Wi-Fi and RF testing will be performed by community beta testers. Hardware compatibility is not certified. No private staging or cross-repository publishing is required.
+The builder checks a separately pinned Raspberry Pi OS download and SHA-256 digest for each architecture. It records installed package revisions, exports notices and RF sources, and resolves each installed OS source version against the configured distribution indexes. The source job downloads archives and checks their sizes and SHA-256 digests. A missing exact source blocks publication. Review firmware terms and the package notices for the built images when assessing redistribution.
 
-## Outstanding distribution gates
-- Review repository history for credentials and rotate any exposed secrets.
-- Verify unique first-boot secrets, default-password enforcement, privileged helper boundaries, LAN exposure and diagnostic opt-in.
-- Establish KMD source licensing with the rights holder; a root LICENSE file was not found during review.
-- Review actual OS, Python and RF package inventories, retain required notices, and provide exact corresponding source and build materials wherever required. RF candidate revisions are pinned in scripts/build-radio-stack.sh; pins alone do not establish redistribution rights.
-- Review the generated manual; historical screenshots must be identified and unfinished integrations described accurately.
-- Rebuild and verify all seven release assets after approval; publish only to this repository.
+The finished image has no build-time dashboard key, SSH host keys or random seed. The dashboard service creates a per-device session key on startup. The first login requires a password change before dashboard use. The diagnostics service sends reports only when opted in and configured with an HTTPS endpoint.
 
-Public approval remains false until the outstanding distribution gates are verified. Automated CI success is not security or licensing approval.
+For each architecture, the build validates the partition table, both filesystems, compressed image, expanded size, checksum and a simulated write/readback. These checks do not exercise a physical SD card, Pi or modem. The public release job compares its downloaded draft assets against its verified local inputs before publishing the prerelease.

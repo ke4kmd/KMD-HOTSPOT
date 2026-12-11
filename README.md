@@ -1,3 +1,7 @@
+# KMD HOTSPOT SOFTWARE v6.0.7 BETA
+
+Sign in to view the station Dashboard. Open Configuration for DMR servers, SSID and Save and Apply. Use Bridging for routes and gateway destinations, Global Live for relay presence, and Admin for network setup and diagnostics. Compatible SSD1306 displays default to on at boot. Global Live requires a configured HTTPS relay. PebbleHost setup is deferred.
+
 # v6.0.6 Public Beta candidate
 
 Adds browser-local dashboard color schemes, custom color pickers, contrast validation and restore/cancel controls. Appearance settings do not alter RF settings. Public distribution remains blocked pending security and redistribution review. Automated tests and new image builds must pass. Physical flashing, boot and RF operation are not certified. Historical documentation below retains its original version labels. Live callbook lookup, network metadata, full offline flags, digital vocoder integration, packet recovery, Wi-Fi setup UI and diagnostic receiver remain incomplete.

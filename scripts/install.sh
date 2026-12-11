@@ -13,16 +13,21 @@ if [[ "${KMD_IMAGE_BUILD:-0}" != "1" ]]; then
 fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y python3 python3-venv python3-pip nginx avahi-daemon alsa-utils sudo espeak ffmpeg iproute2 network-manager dnsmasq-base
+apt-get install -y python3 python3-venv python3-pip nginx avahi-daemon alsa-utils sudo espeak ffmpeg iproute2 network-manager dnsmasq-base python3-luma.oled python3-smbus2
 if ! python3 -c 'import sys; sys.exit(sys.version_info < (3,9))'; then
   echo 'Python 3.9+ required. Use a supported 32-bit Raspberry Pi OS on older ARM boards.' >&2; exit 1
 fi
 if ! id kmd >/dev/null 2>&1; then useradd --system --create-home --home-dir /var/lib/kmd-hotspot --shell /usr/sbin/nologin kmd; fi
 usermod -aG dialout,audio kmd
+if getent group i2c >/dev/null; then usermod -aG i2c kmd; fi
+if [[ -f /boot/firmware/config.txt ]] && ! grep -qx 'dtparam=i2c_arm=on' /boot/firmware/config.txt; then
+  printf '\n[all]\ndtparam=i2c_arm=on\n' >> /boot/firmware/config.txt
+fi
 install -d -m 0750 -o root -g kmd /etc/kmd-hotspot
 install -d -m 0700 -o kmd -g kmd /var/lib/kmd-hotspot
 install -d -m 0700 -o kmd -g kmd /var/lib/kmd-hotspot/dstar-hosts
 install -d -m 0750 -o root -g kmd /etc/kmd-hotspot/dstar-hosts
+python3 scripts/install-directories.py /etc/kmd-hotspot
 install -d -m 0755 -o root -g root /opt/kmd-hotspot
 cp -a kmd templates static app.py requirements.txt /opt/kmd-hotspot/
 chown -R root:root /opt/kmd-hotspot
@@ -95,10 +100,10 @@ else
   rm -f /etc/systemd/system/kmd-dashboard.service.d/legacy.conf
 fi
 if [[ "${KMD_IMAGE_BUILD:-0}" == "1" ]]; then
-  systemctl enable NetworkManager avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer kmd-diagnostics.timer
+  systemctl enable NetworkManager avahi-daemon nginx kmd-dashboard.service kmd-display.service kmd-wifi-fallback.timer kmd-diagnostics.timer
 else
   systemctl daemon-reload
-  systemctl enable --now avahi-daemon nginx kmd-dashboard.service kmd-wifi-fallback.timer kmd-diagnostics.timer
+  systemctl enable --now avahi-daemon nginx kmd-dashboard.service kmd-display.service kmd-wifi-fallback.timer kmd-diagnostics.timer
   systemctl reload nginx
 fi
 printf '\nKMD dashboard installed. Open http://kmdhotspot.local/ on your trusted LAN.\n'

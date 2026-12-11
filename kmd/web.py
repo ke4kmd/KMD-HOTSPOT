@@ -161,6 +161,22 @@ def create_app(testing=False):
     @require_auth
     def index(): return render_template('index.html',csrf=csrf(),initial=public(load()),modes=MODES,networks=DMR_NETWORKS)
 
+    @app.get('/api/global-live/local')
+    @require_auth
+    def local_presence():
+        from urllib.request import urlopen
+        settings=load()
+        if not settings.get('callsign'):
+            return jsonify(message='Enter your callsign in Configuration to list this hotspot.')
+        try:
+            with urlopen('https://deb.debian.org/',timeout=3) as response:
+                online=response.status==200
+        except OSError:
+            online=False
+        if not online:
+            return jsonify(message='Internet connection unconfirmed.')
+        return jsonify(call=settings['callsign'], mode='Idle', message='Internet connected. Local preview lists this hotspot. Go online to use a configured shared relay.')
+
     @app.route('/api/global-live/<action>',methods=['POST'])
     @require_auth
     def global_live(action):

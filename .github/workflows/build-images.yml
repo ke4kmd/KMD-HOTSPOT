@@ -10,7 +10,7 @@ on:
       version:
         description: Software version (must match maintained README)
         required: true
-        default: v6.0.6
+        default: v6.0.7
         type: string
       public_approved:
         description: Approve public beta after security and redistribution review
@@ -32,6 +32,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check new release version
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          previous=$(git show "$BASE:release.json" | jq -er .version)
+          current=$(jq -er .version release.json)
+          dpkg --compare-versions "${current#v}" gt "${previous#v}"
       - name: Resolve release configuration
         id: config
         env:
@@ -110,11 +119,11 @@ jobs:
           /tmp/kmd-docs/bin/python - <<'PY'
           from pathlib import Path
           from flask import Flask, render_template
-          from kmd.config import MODES, DMR_NETWORKS
+          from kmd.config import defaults, public, MODES, DMR_NETWORKS
           app = Flask(__name__, template_folder=str(Path('templates').resolve()))
           with app.test_request_context('/'):
               for name, context in [
-                  ('index', dict(initial={'must_change_password': True}, modes=MODES, networks=DMR_NETWORKS)),
+                  ('index', dict(initial=public(defaults()), modes=MODES, networks=DMR_NETWORKS)),
                   ('login', dict(error='')),
                   ('setup-password', dict(error='')),
                   ('recovery', dict(message='', reset=False)),

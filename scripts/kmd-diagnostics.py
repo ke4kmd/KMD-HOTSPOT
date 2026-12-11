@@ -30,7 +30,7 @@ def main():
             arch=platform.machine()
             if arch not in ('armv6l','armv7l','aarch64'): arch='other'
             key=unit+':'+result+':'+arch
-            payload=json.dumps({'schema':1,'category':'audio' if unit in AUDIO_UNITS else 'service','unit':unit,'result':result,'architecture':arch,'version':'6.0.6','timestamp':now})
+            payload=json.dumps({'schema':1,'category':'audio' if unit in AUDIO_UNITS else 'service','unit':unit,'result':result,'architecture':arch,'version':'6.0.7','timestamp':now})
             db.execute('INSERT OR IGNORE INTO reports(fingerprint,payload,created) VALUES(?,?,?)',(key,payload,now))
         db.commit()
         endpoint=Path('/etc/kmd-hotspot/diagnostics-endpoint')

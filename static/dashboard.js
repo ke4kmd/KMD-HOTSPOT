@@ -13,7 +13,7 @@ async function api(path,data,method='POST'){
 }
 function fill(sel,arr){sel.replaceChildren();arr.forEach(v=>{const o=text('option',v);o.value=v;sel.append(o);});}
 function render(){
-  for(const key of ['callsign','dmr_id','rx_mhz','tx_mhz','modem_port','color_code','nac','ran','ysf_startup','ysf_type','dstar_module','dstar_gateway_host','dtmf_device','p25_prefix','nxdn_prefix','dapnet_host','dapnet_port','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module','analog_device','analog_gain','id_wav_path','id_delay_ms'])$(key).value=state[key]??'';
+  for(const key of ['callsign','dmr_id','rx_mhz','tx_mhz','modem_port','color_code','nac','ran','ysf_startup','ysf_type','dstar_module','dstar_gateway_host','dtmf_device','p25_prefix','nxdn_prefix','dapnet_host','dapnet_port','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module','analog_device','analog_gain','id_wav_path','id_delay_ms','asl_node'])$(key).value=state[key]??'';
   $('duplex').value=String(!!state.duplex);for(const k of ['rx_offset','tx_offset','rssi_reference'])$(k).value=state[k]??'';
   $('p25_static').value=state.p25_static.join(',');$('nxdn_static').value=state.nxdn_static.join(',');$('dtmf_enabled').checked=state.dtmf_enabled; $('analog_enabled').checked=!!state.analog_enabled;for(const k of ['vocoder_type','analog_target','id_signal','id_when'])$(k).value=state[k]||({vocoder_type:'none',analog_target:'none',id_signal:'off',id_when:'ptt-start'}[k]);
   $('modeChecks').replaceChildren();boot.modes.forEach(m=>{const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.value=m;check.checked=state.modes.includes(m);label.append(check,text('span',m));$('modeChecks').append(label);});
@@ -53,6 +53,9 @@ function selectMaster() {
   $('profile_port').value = port || '62031';
 }
 fill($('profile_network'),boot.networks);
+const dispatchOption=new Option('KMD DMR Dispatch (coming soon)','');
+dispatchOption.disabled=true;
+$('profile_network').append(dispatchOption);
 $('profile_network').onchange = () => listMasters();
 $('profile_master').onchange = selectMaster;
 for (const id of ['profile_host','profile_port']) $(id).oninput = () => { $('profile_master').value = ''; };
@@ -69,11 +72,12 @@ $('applyProfile').onclick=async()=>{
 };
 $('route_auto').onchange=()=>{$('route_rf').disabled=$('route_auto').checked;};
 $('addRoute').onclick=()=>api('/api/routes',{profile_id:$('route_profile').value,automatic_prefix:$('route_auto').checked,rf_tg:$('route_rf').value,network_tg:$('route_net').value,slot:$('route_slot').value});
-$('saveReflectors').onclick=()=>api('/api/settings',{...Object.fromEntries(['dapnet_host','dapnet_port','dapnet_key','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module'].map(k=>[k,$(k).value])),ysf_startup:$('ysf_startup').value,ysf_type:$('ysf_type').value,dstar_module:$('dstar_module').value,dstar_gateway_host:$('dstar_gateway_host').value,p25_prefix:$('p25_prefix').value,nxdn_prefix:$('nxdn_prefix').value,p25_static:ids('p25_static'),nxdn_static:ids('nxdn_static')});
+$('saveReflectors').onclick=()=>api('/api/settings',{...Object.fromEntries(['asl_node','dapnet_host','dapnet_port','dapnet_key','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module'].map(k=>[k,$(k).value])),ysf_startup:$('ysf_startup').value,ysf_type:$('ysf_type').value,dstar_module:$('dstar_module').value,dstar_gateway_host:$('dstar_gateway_host').value,p25_prefix:$('p25_prefix').value,nxdn_prefix:$('nxdn_prefix').value,p25_static:ids('p25_static'),nxdn_static:ids('nxdn_static')});
 $('saveDtmf').onclick=()=>api('/api/settings',{dtmf_enabled:$('dtmf_enabled').checked,dtmf_device:$('dtmf_device').value});
 $('saveAnalog').onclick=()=>api('/api/settings',{analog_enabled:$('analog_enabled').checked,analog_device:$('analog_device').value,analog_gain:Number($('analog_gain').value),vocoder_type:$('vocoder_type').value,analog_target:$('analog_target').value});
 $('saveId').onclick=()=>api('/api/settings',{id_signal:$('id_signal').value,id_wav_path:$('id_wav_path').value,id_delay_ms:Number($('id_delay_ms').value),id_when:$('id_when').value});
 $('apply').onclick=async()=>{if(!confirm('Apply settings and restart MMDVM radio services? Existing QSOs may be interrupted.'))return;const j=await api('/api/apply');if(j)refreshStatus();};
+$('applySaved').onclick=()=>$('apply').click();
 $('refresh').onclick=refreshStatus;
 $('getLogs').onclick=async()=>{const s=$('log_service').value;const r=await fetch('/api/logs/'+encodeURIComponent(s));const j=await r.json();$('logs').textContent=j.logs||j.error||'No logs';};
 $('changePassword').onclick=async()=>{const j=await api('/api/password',{old:$('oldpass').value,new:$('newpass').value});if(j)window.location='/login';};
@@ -81,7 +85,6 @@ render();refreshStatus();
 
 // v2.4 hardware and monitor: read-only authenticated endpoints.
 const dashView=$('dashboardView'),monitorView=$('monitorView');
-function showTab(name){$('globalView').hidden=name!=='global';dashView.hidden=name!=='dashboard';monitorView.hidden=name!=='monitor';$('audioView').hidden=name!=='audio';for(const [k,id] of [['dashboard','navDashboard'],['monitor','navMonitor'],['audio','navAudio'],['global','navGlobal']])$(id).classList.toggle('nav-selected',name===k);if(name==='monitor')refreshMonitor();if(name==='audio')loadWeather();}
 $('navDashboard').onclick=()=>showTab('dashboard');$('navMonitor').onclick=()=>showTab('monitor');$('navAudio').onclick=()=>showTab('audio');
 async function loadWeather(){try{const res=await fetch('/api/weather-audio');if(!res.ok)throw Error('HTTP '+res.status);const d=await res.json();const box=$('weatherRooms');box.replaceChildren();for(const r of [{id:'all-warnings',name:'All NWS offices — any warning (automatic)'},{id:'tornado',name:'Tornado room — warnings only'},{id:'severe',name:'Severe weather room — severe thunderstorm warnings only'},...d.catalog]){const label=text('label',r.name,'inline-check');const input=document.createElement('input');input.type='checkbox';input.value=r.id;input.checked=d.rooms.includes(r.id);label.prepend(input);box.append(label);}$('weatherStatus').textContent=d.status.state;}catch(e){$('weatherStatus').textContent=e.message;}}
 $('weatherSave').onclick=async()=>{if(await api('/api/weather-audio',{rooms:Array.from($('weatherRooms').querySelectorAll('input:checked'),x=>x.value)}))loadWeather();};
@@ -173,14 +176,49 @@ $('annRefresh').onclick=loadAnnouncements;$('navAudio').addEventListener('click'
 const navRoot=document.querySelector('.kmd-nav');
 const navPanels=[...document.querySelectorAll('#dashboardView .panel')];
 const navNames=['Wi-Fi / Network','Radio Configuration','Digital Networks','Bridging (TG/Reflector)','Reflectors / Gateways','Multi-network TX','Paired Voice Bridges','P25 / NXDN Bridges','Firmware / Cross-mode','DTMF Switching','Analog & Vocoder','Key-Up Tone','System / Logs','Security'];
-const symbols=['◈','⚙','◉','∞','◇','⇄','⇆','↔','⬡','▦','♫','♪','▤','▣'];
-function openConfig(i){showTab('dashboard');$('overview').hidden=true;document.querySelector('.stats').hidden=true;document.querySelector('.actions').hidden=true;$('hardwarePanel').hidden=i!==1;navPanels.forEach((p,j)=>p.hidden=j!==i);document.querySelectorAll('.nav-shortcut').forEach((b,j)=>b.classList.toggle('nav-selected',j===i));$('navDashboard').classList.remove('nav-selected');window.scrollTo(0,0);}
-navPanels.forEach((panel,i)=>{const b=document.createElement('button');b.type='button';b.className='nav-shortcut';b.textContent=symbols[i]+'  '+navNames[i];navRoot.append(b);b.onclick=()=>openConfig(i);});
-const oldTab=showTab;showTab=function(name){oldTab(name);$('hardwarePanel').hidden=true;$('overview').hidden=false;document.querySelector('.stats').hidden=true;document.querySelector('.actions').hidden=true;navPanels.forEach(p=>p.hidden=true);document.querySelectorAll('.nav-shortcut').forEach(b=>b.classList.remove('nav-selected'));window.scrollTo(0,0);};
+const sections = {
+  dashboard: [[-1,'Configuration overview'],[1,navNames[1]],[2,navNames[2]],[4,navNames[4]],[9,navNames[9]],[11,navNames[11]]],
+  bridging: [3,4,5,6,7,8,10].map(i=>[i,navNames[i]]),
+  admin: [0,1,12,13].map(i=>[i,navNames[i]])
+};
+let currentGroup;
+function openConfig(i){
+  const group = sections[currentGroup]?.some(([key])=>key===i) ? currentGroup :
+    Object.keys(sections).find(g=>sections[g].some(([key])=>key===i));
+  if(group!==currentGroup) showTab(group);
+  $('sectionMenu').value=String(i);
+  $('overview').hidden=i!==-1;
+  $('hardwarePanel').hidden=i!==1;
+  $('displayPanel').hidden=i!==1;
+  navPanels.forEach((panel,index)=>panel.hidden=index!==i);
+}
+function showTab(name){
+  currentGroup=sections[name]?name:null;
+  dashView.hidden=!currentGroup;
+  monitorView.hidden=name!=='monitor';
+  $('globalView').hidden=name!=='global';
+  $('audioView').hidden=name!=='audio';
+  $('displayPanel').hidden=$('hardwarePanel').hidden=true;
+  $('navAudio').hidden=name!=='dashboard';
+  document.querySelector('.stats').hidden=true;
+  document.querySelector('.actions').hidden=true;
+  for(const [key,id] of Object.entries({monitor:'Monitor',dashboard:'Dashboard',bridging:'Bridging',global:'Global',admin:'Admin'}))
+    $('nav'+id).classList.toggle('nav-selected',key===name||(key==='dashboard'&&name==='audio'));
+  if(currentGroup){
+    $('sectionMenu').replaceChildren(...sections[name].map(([value,label])=>new Option(label,value)));
+    openConfig(sections[name][0][0]);
+  }
+  if(name==='monitor') refreshMonitor();
+  if(name==='audio') loadWeather();
+  window.scrollTo(0,0);
+};
+$('sectionMenu').onchange=()=>openConfig(Number($('sectionMenu').value));
+$('navBridging').onclick=()=>showTab('bridging');
+$('navAdmin').onclick=()=>showTab('admin');
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openConfig(Number(b.dataset.open)));$('overviewApply').onclick=()=>$('apply').click();
 function updateOverview(){const h=location.hostname||'Local preview';$('currentHost').textContent=h;$('overviewHost').textContent=h;for(const [a,b] of [['overviewStatus','host-status'],['overviewModes','mode-status'],['overviewModem','modem-status'],['overviewNetworks','network-status']]){$(a).textContent=$(b).textContent;$(a).className=$(b).className;}$('overviewRadio').textContent='Callsign: '+(state.callsign||'Not set')+' · DMR ID: '+(state.dmr_id||'Not set');$('overviewFrequency').textContent='RX / TX: '+state.rx_mhz+' / '+state.tx_mhz+' MHz';$('overviewColor').textContent='Color code: '+state.color_code+' · '+(state.duplex?'Duplex':'Simplex');$('overviewRoutes').textContent=state.routes.length+' saved routes';$('overviewAnalog').textContent=state.analog_enabled?'Enabled configuration · '+state.vocoder_type:'Disabled';$('overviewTone').textContent=state.id_signal||'Off';for(const [id,dtmf] of [['overviewProfiles',false],['overviewDtmf',true]]){const box=$(id);box.replaceChildren();if(!state.profiles.length)box.append(text('p','No profiles configured'));state.profiles.forEach(p=>box.append(text('div',dtmf?(p.dtmf||'—')+' · '+p.network:p.network+' · '+p.id+' · '+(p.enabled?'Enabled':'Disabled'),'overview-row')));}}
 async function overviewTraffic(){if($('overview').hidden||dashView.hidden)return;try{const r=await fetch('/api/monitor');if(!r.ok)throw Error();const d=await r.json();const t=$('overviewTraffic');t.replaceChildren();const active=d.stations.filter(s=>s.is_transmitting);if(!active.length){const tr=document.createElement('tr');const td=text('td','No locally observed active transmissions');td.colSpan=4;tr.append(td);t.append(tr);}active.forEach(s=>{const tr=document.createElement('tr');[s.mode,s.callsign,s.talkgroup,'On air'].forEach(v=>tr.append(text('td',v??'—')));t.append(tr);});}catch(e){$('overviewTraffic').textContent='Activity unavailable';}}
-showTab('dashboard');updateOverview();overviewTraffic();setInterval(updateOverview,1000);setInterval(overviewTraffic,5000);
+showTab('monitor');updateOverview();overviewTraffic();setInterval(updateOverview,1000);setInterval(overviewTraffic,5000);
 
 function credentialStatus(){const v=(state.gateway_credentials||{})[$('credentialGateway').value]||{};$('credentialStatus').textContent='Password: '+(v.has_password?'Saved':'Not set')+' · API key: '+(v.has_api_key?'Saved':'Not set');}
 function resetGatewaySecrets(){for(const k of ['gatewayPassword','gatewayApiKey'])$(k).value='';for(const k of ['gatewayClearPassword','gatewayClearApiKey'])$(k).checked=false;}
@@ -215,7 +253,23 @@ async function refreshEthernet(){
 $('ethernetRefresh').onclick=refreshEthernet;refreshEthernet();setInterval(refreshEthernet,15000);
 
 let globalOnline=false, globalBusy=false;
-$('navGlobal').onclick=()=>{showTab('global');const sel=$('globalMode');const old=sel.value;fill(sel,['Idle',...state.modes]);if([...sel.options].some(o=>o.value===old))sel.value=old;};
+$('navGlobal').onclick=()=>{showTab('global');if(!globalOnline)localPresence();const sel=$('globalMode');const old=sel.value;fill(sel,['Idle',...state.modes]);if([...sel.options].some(o=>o.value===old))sel.value=old;};
+async function localPresence(){
+  try{
+    const response=await fetch('/api/global-live/local');
+    if(!response.ok||globalOnline)return;
+    const data=await response.json();
+    if(globalOnline)return;
+    $('globalRows').replaceChildren();
+    $('globalStatus').textContent=data.message;
+    if(data.call){
+      const row=document.createElement('tr');flagCell(row,null);
+      for(const value of [data.call,'—',data.mode,'This hotspot'])cell(row,value);
+      $('globalRows').append(row);
+    }
+  }catch{}
+}
+setInterval(()=>{if(!$('globalView').hidden&&!globalOnline)localPresence();},30000);
 async function globalPoll(){if(!globalOnline||globalBusy)return;globalBusy=true;try{const j=await api('/api/global-live/poll',{mode:$('globalMode').value});if(!globalOnline)return;$('globalStatus').textContent=j?'Online as '+j.self:'Relay unavailable; retrying';if(!j){$('globalRows').replaceChildren();return;}const rows=$('globalRows');rows.replaceChildren();for(const s of countryRows(j.stations,'global')){const row=document.createElement('tr');flagCell(row,s.country);for(const v of [s.call,s.name,s.mode])row.append(text('td',v));const cell=document.createElement('td');if(s.call!==j.self){const b=text('button','Message');b.onclick=()=>{$('globalTo').value=s.call;$('globalBody').focus();};cell.append(b);}row.append(cell);rows.append(row);}const msgs=$('globalMessages');msgs.replaceChildren();for(const m of j.messages)msgs.append(text('p',m.sender+' → '+m.recipient+' · '+new Date(m.stamp*1000).toLocaleString()+' — '+m.body));}finally{globalBusy=false;}}
 $('globalConnect').onclick=()=>{globalOnline=true;globalPoll();};$('globalDisconnect').onclick=async()=>{globalOnline=false;while(globalBusy)await new Promise(r=>setTimeout(r,100));await api('/api/global-live/offline',{});$('globalStatus').textContent='Offline';$('globalRows').replaceChildren();};$('globalSend').onclick=async()=>{if(!globalOnline)return alertMsg('Go online first',true);const j=await api('/api/global-live/send',{recipient:$('globalTo').value.trim().toUpperCase(),body:$('globalBody').value});if(j){$('globalBody').value='';globalPoll();}};setInterval(globalPoll,30000);
 

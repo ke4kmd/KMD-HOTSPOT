@@ -56,7 +56,9 @@ await page.route('http://kmd.test/**', async route => {
   return route.fulfill({json:{ok:true}});
 });
 await page.reload();
+await page.click('#navDashboard');
 await page.getByRole('button',{name:'Configure networks',exact:true}).click();
+await page.locator('#dmrMasterMenu summary').click();
 await page.selectOption('#profile_network','AmComm');
 await page.selectOption('#profile_master','3102.amcomm.network:62031');
 assert.equal(await page.inputValue('#profile_host'),'3102.amcomm.network');

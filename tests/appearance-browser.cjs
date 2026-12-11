@@ -36,5 +36,41 @@ assert.equal(await page.locator('#appearanceSave').isDisabled(),true);
 await page.click('#appearanceReset');
 await page.click('#appearanceSave');
 assert.equal(await page.locator('html').getAttribute('data-kmd-theme'),null);
+// Exercise the network form on the actual dashboard template.
+const dashboard = require('node:child_process').execFileSync('python', ['-c', [
+  'from flask import render_template',
+  'from kmd.config import defaults, public, MODES, DMR_NETWORKS',
+  'from kmd.web import create_app',
+  'with create_app(testing=True).test_request_context():',
+  ' print(render_template("index.html", csrf="test", initial=public(defaults()), modes=MODES, networks=DMR_NETWORKS))',
+].join('\n')], {encoding:'utf8',env:{...process.env,KMD_DATA:require('node:os').tmpdir()+'/kmd-browser-test'}});
+const requests = [];
+await page.unrouteAll();
+await page.route('http://kmd.test/**', async route => {
+  const path = new URL(route.request().url()).pathname;
+  if (path === '/') return route.fulfill({contentType:'text/html', body:dashboard});
+  if (path.startsWith('/static/') && fs.existsSync('.'+path)) {
+    return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':'text/css', body:fs.readFileSync('.'+path)});
+  }
+  if (route.request().method() === 'POST') requests.push([path,route.request().postDataJSON()]);
+  return route.fulfill({json:{ok:true}});
+});
+await page.reload();
+await page.getByRole('button',{name:'Configure networks',exact:true}).click();
+await page.selectOption('#profile_network','AmComm');
+await page.selectOption('#profile_master','3102.amcomm.network:62031');
+assert.equal(await page.inputValue('#profile_host'),'3102.amcomm.network');
+await page.selectOption('#profile_master','');
+await page.fill('#profile_id','test-master');
+await page.fill('#profile_host','local.example.org');
+await page.fill('#profile_port','55000');
+await page.fill('#profile_ssid','01');
+page.once('dialog', dialog => dialog.accept());
+await page.click('#applyProfile');
+await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('settings applied'));
+assert.deepEqual(requests.slice(-2).map(([path])=>path), ['/api/profiles','/api/apply']);
+assert.equal(requests.at(-2)[1].ssid,'01');
+assert.equal(requests.at(-2)[1].host,'local.example.org');
+assert.equal(requests.at(-2)[1].port,'55000');
 }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

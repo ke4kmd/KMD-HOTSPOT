@@ -51,10 +51,6 @@ def build(suffix, title, sources, appendix):
                     story.extend([PageBreak(), Paragraph(escape(item["title"]), styles["Heading1"]),
                                   Paragraph("Current source-rendered interface; isolated documentation preview, no live RF or network data.", styles["BodyText"]),
                                   Image(str(target), width=crop.width * scale, height=crop.height * scale)])
-            for control in item["controls"]:
-                label = control["label"]
-                options = ", ".join(control["options"])
-                story.append(Paragraph(escape(label + (" — choices: " + options if options else "")), styles["BodyText"]))
     for source in sources:
         story.extend([PageBreak(), Paragraph(escape(source.name), styles["Heading1"])])
         for line in source.read_text(encoding="utf-8").splitlines():

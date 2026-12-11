@@ -13,7 +13,7 @@ async function api(path,data,method='POST'){
 }
 function fill(sel,arr){sel.replaceChildren();arr.forEach(v=>{const o=text('option',v);o.value=v;sel.append(o);});}
 function render(){
-  for(const key of ['callsign','dmr_id','rx_mhz','tx_mhz','modem_port','color_code','nac','ran','ysf_startup','ysf_type','dstar_module','dstar_gateway_host','dtmf_device','p25_prefix','nxdn_prefix','dapnet_host','dapnet_port','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module','analog_device','analog_gain','id_wav_path','id_delay_ms'])$(key).value=state[key]??'';
+  for(const key of ['callsign','dmr_id','rx_mhz','tx_mhz','modem_port','color_code','nac','ran','ysf_startup','ysf_type','dstar_module','dstar_gateway_host','dtmf_device','p25_prefix','nxdn_prefix','dapnet_host','dapnet_port','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module','analog_device','analog_gain','id_wav_path','id_delay_ms','asl_node'])$(key).value=state[key]??'';
   $('duplex').value=String(!!state.duplex);for(const k of ['rx_offset','tx_offset','rssi_reference'])$(k).value=state[k]??'';
   $('p25_static').value=state.p25_static.join(',');$('nxdn_static').value=state.nxdn_static.join(',');$('dtmf_enabled').checked=state.dtmf_enabled; $('analog_enabled').checked=!!state.analog_enabled;for(const k of ['vocoder_type','analog_target','id_signal','id_when'])$(k).value=state[k]||({vocoder_type:'none',analog_target:'none',id_signal:'off',id_when:'ptt-start'}[k]);
   $('modeChecks').replaceChildren();boot.modes.forEach(m=>{const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.value=m;check.checked=state.modes.includes(m);label.append(check,text('span',m));$('modeChecks').append(label);});
@@ -72,11 +72,12 @@ $('applyProfile').onclick=async()=>{
 };
 $('route_auto').onchange=()=>{$('route_rf').disabled=$('route_auto').checked;};
 $('addRoute').onclick=()=>api('/api/routes',{profile_id:$('route_profile').value,automatic_prefix:$('route_auto').checked,rf_tg:$('route_rf').value,network_tg:$('route_net').value,slot:$('route_slot').value});
-$('saveReflectors').onclick=()=>api('/api/settings',{...Object.fromEntries(['dapnet_host','dapnet_port','dapnet_key','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module'].map(k=>[k,$(k).value])),ysf_startup:$('ysf_startup').value,ysf_type:$('ysf_type').value,dstar_module:$('dstar_module').value,dstar_gateway_host:$('dstar_gateway_host').value,p25_prefix:$('p25_prefix').value,nxdn_prefix:$('nxdn_prefix').value,p25_static:ids('p25_static'),nxdn_static:ids('nxdn_static')});
+$('saveReflectors').onclick=()=>api('/api/settings',{...Object.fromEntries(['asl_node','dapnet_host','dapnet_port','dapnet_key','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module'].map(k=>[k,$(k).value])),ysf_startup:$('ysf_startup').value,ysf_type:$('ysf_type').value,dstar_module:$('dstar_module').value,dstar_gateway_host:$('dstar_gateway_host').value,p25_prefix:$('p25_prefix').value,nxdn_prefix:$('nxdn_prefix').value,p25_static:ids('p25_static'),nxdn_static:ids('nxdn_static')});
 $('saveDtmf').onclick=()=>api('/api/settings',{dtmf_enabled:$('dtmf_enabled').checked,dtmf_device:$('dtmf_device').value});
 $('saveAnalog').onclick=()=>api('/api/settings',{analog_enabled:$('analog_enabled').checked,analog_device:$('analog_device').value,analog_gain:Number($('analog_gain').value),vocoder_type:$('vocoder_type').value,analog_target:$('analog_target').value});
 $('saveId').onclick=()=>api('/api/settings',{id_signal:$('id_signal').value,id_wav_path:$('id_wav_path').value,id_delay_ms:Number($('id_delay_ms').value),id_when:$('id_when').value});
 $('apply').onclick=async()=>{if(!confirm('Apply settings and restart MMDVM radio services? Existing QSOs may be interrupted.'))return;const j=await api('/api/apply');if(j)refreshStatus();};
+$('applySaved').onclick=()=>$('apply').click();
 $('refresh').onclick=refreshStatus;
 $('getLogs').onclick=async()=>{const s=$('log_service').value;const r=await fetch('/api/logs/'+encodeURIComponent(s));const j=await r.json();$('logs').textContent=j.logs||j.error||'No logs';};
 $('changePassword').onclick=async()=>{const j=await api('/api/password',{old:$('oldpass').value,new:$('newpass').value});if(j)window.location='/login';};

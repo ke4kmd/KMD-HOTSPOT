@@ -21,7 +21,7 @@ DIGITS = re.compile(r'^\d{3}$')
 class Invalid(ValueError):
     pass
 
-EXTRA_GATEWAY_DEFAULTS = {'dapnet_host': 'dapnet.afu.rwth-aachen.de', 'dapnet_port': '43434', 'dapnet_key': '', 'pocsag_mhz': '', 'dstar_family': 'REF', 'dstar_number': '', 'dstar_ref_module': 'C'}
+EXTRA_GATEWAY_DEFAULTS = {'asl_node':'', 'dapnet_host': 'dapnet.afu.rwth-aachen.de', 'dapnet_port': '43434', 'dapnet_key': '', 'pocsag_mhz': '', 'dstar_family': 'REF', 'dstar_number': '', 'dstar_ref_module': 'C'}
 
 GATEWAY_CREDENTIALS = ("REF", "XRF", "DCS", "XLX", "YSF", "FCS", "P25", "NXDN", "DAPNET", "FM")
 
@@ -72,6 +72,7 @@ def save(c):
 
 def validate(c, strict=True):
     if not isinstance(c, dict): raise Invalid('Settings must be an object')
+    if c.get('asl_node') and not re.fullmatch(r'[0-9]{4,7}',str(c['asl_node'])): raise Invalid('Invalid AllStarLink node number')
     if type(c.get('display_enabled',False)) is not bool: raise Invalid('Display enabled must be boolean')
     if c.get('display_driver','none') not in ('none','auto','ssd1306-i2c','sh1106-i2c','st7735-spi','st7789-spi'): raise Invalid('Unsupported display driver')
     if type(c.get('display_rotation',0)) is not int or c['display_rotation'] not in (0,90,180,270): raise Invalid('Display rotation must be 0, 90, 180 or 270')

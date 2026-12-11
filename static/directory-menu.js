@@ -6,7 +6,7 @@
   };
   const catalog = {
     YSF: 'YSF_Hosts.txt', FCS: 'FCSRooms.txt', P25: 'P25_Hosts.txt', NXDN: 'NXDN_Hosts.txt',
-    REF: 'DPlus_Hosts.txt', XRF: 'DExtra_Hosts.txt', DCS: 'DCS_Hosts.txt'
+    REF: 'DPlus_Hosts.txt', XRF: 'DExtra_Hosts.txt', DCS: 'DCS_Hosts.txt', XLX: 'DCS_Hosts.txt'
   };
   function entry(mode,line) {
     if(mode==='YSF'){
@@ -33,6 +33,37 @@
       byId('dstar_number').value=value.slice(3);
     }
   }
+  const isFamily = mode => ['REF','XRF','DCS','XLX'].includes(mode);
+  const cache = new Map();
+  async function readRows(mode,file){
+    if(!cache.has(file)){
+      const response=await fetch('/static/directories/'+file);
+      if(!response.ok)throw Error();
+      cache.set(file,(await response.text()).split(/\r?\n/).filter(line=>line.trim()&&!line.startsWith('#')));
+    }
+    return cache.get(file).filter(line=>!isFamily(mode)||line.startsWith(mode));
+  }
+  const multi=byId('multiDirectory');
+  async function multiOptions(){
+    const mode=byId('multiMode').value;
+    multi.replaceChildren(new Option('Custom destination',''));
+    if(mode==='DMR'){
+      for(const profile of state.profiles)multi.add(new Option(profile.id+' · '+profile.host+':'+profile.port,profile.id));
+      return;
+    }
+    try{
+      const lines=await readRows(mode,catalog[mode]);
+      if(byId('multiMode').value!==mode)return;
+      for(const line of lines){
+        const [value,label]=entry(mode,line);
+        const id=mode==='YSF'?line.split(';')[0]:isFamily(mode)?value.slice(3):value;
+        multi.add(new Option(label,id));
+      }
+    }catch{multi.add(new Option('Directory unavailable',''));}
+  }
+  multi.onchange=()=>{if(multi.value)byId(byId('multiMode').value==='DMR'?'multiProfile':'multiNumber').value=multi.value;};
+  byId('multiMode').addEventListener('change',multiOptions);
+  byId('sectionMenu').addEventListener('change',()=>{if(byId('sectionMenu').value==='5')multiOptions();});
   for(const [mode,file] of Object.entries(catalog)){
     const menu=document.createElement('details');
     const summary=document.createElement('summary');
@@ -55,9 +86,7 @@
     menu.ontoggle=async()=>{
       if(!menu.open||rows)return;
       try{
-        const response=await fetch('/static/directories/'+file);
-        if(!response.ok)throw Error();
-        const lines=(await response.text()).split(/\r?\n/).filter(line=>line.trim()&&!line.startsWith('#'));
+        const lines=await readRows(mode,file);
         rows=lines.map(line=>entry(mode,line));
         filter();
       }catch{list.replaceChildren(new Option('Directory unavailable. Reopen to retry.',''));}

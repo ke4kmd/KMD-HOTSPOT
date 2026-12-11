@@ -1,0 +1,1 @@
+Every change to the KMD user manual, including wording, screenshots, layout or corrections, requires a new manual revision. Show the software version and manual revision in the PDF and the revision-specific download filename. Keep previously published numbered editions available. Revision 1 is the first explicitly numbered edition for v6.0.7 BETA.

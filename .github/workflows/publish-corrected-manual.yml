@@ -18,10 +18,23 @@ jobs:
           set -euo pipefail
           tag=v6.0.7-beta
           name=KMD-HOTSPOT-v6.0.7-COMPLETE-UPDATED-USER-MANUAL.pdf
-          expected=362ac17752d81bff63e9c2db3331eb6772e0738ceb6fb3c938150222b553de1e
+          revision=1
+          versioned="KMD-HOTSPOT-v6.0.7-User-Manual-Rev-${revision}.pdf"
+          expected=e9be291bace639168c05b67681bede3721754fdfd592a2a3e7f7ed2ebc06ae55
           echo "$expected  docs/manuals/$name" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/verify"
           gh release download "$tag" --pattern "$name" --dir "$RUNNER_TEMP/previous"
+          cp "docs/manuals/$name" "$RUNNER_TEMP/$versioned"
+          # An edition is immutable. A retry can reuse it only if its bytes match.
+          latest=$(gh release view "$tag" --json assets --jq '.assets[].name' | sed -nE 's/^KMD-HOTSPOT-v6[.]0[.]7-User-Manual-Rev-([0-9]+)[.]pdf$/\1/p' | sort -n | tail -1)
+          if [[ "$revision" == "${latest:-0}" ]]; then
+            gh release download "$tag" --pattern "$versioned" --dir "$RUNNER_TEMP/verify"
+          else
+            test "$revision" -eq "$(( ${latest:-0} + 1 ))"
+            gh release upload "$tag" "$RUNNER_TEMP/$versioned"
+            gh release download "$tag" --pattern "$versioned" --dir "$RUNNER_TEMP/verify"
+          fi
+          echo "$expected  $RUNNER_TEMP/verify/$versioned" | sha256sum -c -
           if ! gh release upload "$tag" "docs/manuals/$name" --clobber; then
             gh release upload "$tag" "$RUNNER_TEMP/previous/$name" --clobber
             exit 1

@@ -28,6 +28,16 @@ class ConfigTests(unittest.TestCase):
         self.assertIn('TGRewrite0=2,47502,2,47502,1',g)
         self.assertIn('TGRewrite0=2,91,2,91,1',g)
         self.assertIn('Address=tgif.network',g)
+    def test_network_hotspot_suffix(self):
+        c = configured()
+        c['profiles'][0]['ssid'] = '01'
+        config.validate(c)
+        self.assertIn('Id=123456701', radio.render_dmr(c))
+        self.assertNotIn('Id=123456701', radio.render_host(c))
+        c['profiles'][0]['ssid'] = '100'
+        with self.assertRaises(config.Invalid):
+            config.validate(c)
+
     def test_duplicate_tg_rejected(self):
         c=configured();c['routes'][1]['rf_tg']='47502'
         with self.assertRaises(config.Invalid):config.validate(c)
@@ -97,6 +107,18 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/status').status_code,403)
         r=self.client.post('/api/apply',json={},headers={'X-CSRF-Token':token})
         self.assertEqual(r.status_code,403)
+    def test_custom_server_survives_reload(self):
+        headers = {'X-CSRF-Token': self.login()}
+        profile = dict(id='local-master', network='Custom DMR', host='master.example.org',
+                       port=54555, ssid='02', enabled=True)
+        result = self.client.post('/api/profiles', json=profile, headers=headers)
+        self.assertEqual(result.status_code, 200)
+        saved = config.load()['profiles'][0]
+        for field, value in profile.items():
+            self.assertEqual(saved[field], value)
+        self.assertEqual(self.client.post('/api/apply', json={}, headers=headers).status_code, 400)
+        self.assertEqual(config.load()['profiles'][0], saved)
+
     def test_invalid_profile(self):
         token=self.login()
         r=self.client.post('/api/profiles',json={'id':'bad id','network':'TGIF','host':'example.com','port':62031,'enabled':False},headers={'X-CSRF-Token':token})

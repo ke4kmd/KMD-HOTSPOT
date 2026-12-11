@@ -64,7 +64,7 @@ Historical sections below describe earlier releases; see v4.5 at the end for cur
 |---|---|---|
 | MMDVM RF modem | Writes a real `MMDVM-Host.ini` and starts `MMDVM-Host` using systemd | Requires compatible modem firmware, serial port and native binary |
 | DMR | MMDVM-Host → local DMRGateway → up to five configured DMR masters | User supplies hostname, port, credentials and route rules |
-| TGIF, BrandMeister, DMR+, FreeDMR, MARC, HBLink, custom | Server-type dropdown; any valid host/port | No verified master-directory auto-discovery; server policies vary |
+| TGIF, BrandMeister, DMR+, FreeDMR, MARC, HBLink, custom | Offline master directory with hostname and UDP port, plus manual entry | Use an operator-provided address for private or unlisted masters. Optional two-digit hotspot SSID is appended to your seven-digit DMR ID for that server. Save stores a profile; Save & Apply also restarts the radio services |
 | Multi-network DMR routing | Generates `TGRewriteN` rules for each profile and distinct RF talkgroup/slot | No duplicate RF TG on same slot; **not** audio fanout to multiple servers |
 | YSF / FCS | Generates YSFGateway settings and reflector startup | Must supply trusted `YSFHosts.json` / `FCSRooms.txt`; reflector must exist |
 | P25 / NXDN | Generates gateway settings and static reflector IDs | Must supply valid gateway host directories |

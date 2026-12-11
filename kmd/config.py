@@ -108,6 +108,11 @@ def validate(c, strict=True):
         if not PROFILE_ID.fullmatch(str(pid)) or pid in ids: raise Invalid('Profile ID invalid or duplicated')
         ids.add(pid)
         if p.get('network') not in DMR_NETWORKS: raise Invalid('Unknown DMR network type')
+        suffix = p.get('ssid', '')
+        if suffix and not re.fullmatch(r'[0-9]{2}', suffix):
+            raise Invalid('Hotspot SSID must be two digits (00–99)')
+        if suffix and (strict or c.get('dmr_id')) and not re.fullmatch(r'[0-9]{7}', str(c.get('dmr_id',''))):
+            raise Invalid('Use your seven-digit registered DMR ID with a hotspot SSID')
         if not HOST.fullmatch(str(p.get('host', ''))): raise Invalid('Enter valid server hostname/IP')
         if not 1 <= int(p.get('port', 0)) <= 65535: raise Invalid('Invalid server port')
         if len(str(p.get('password', ''))) > 120 or any(x in str(p.get('password', '')) for x in '\r\n\0'):

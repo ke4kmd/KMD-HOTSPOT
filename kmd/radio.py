@@ -79,6 +79,8 @@ def render_dmr(c):
         p = profiles[i-1]
         vals = {'Enabled':int(p['enabled']),'Name':p['network'].replace(' ','_'), 'Address':p['host'],
                 'Port':p['port'],'Password':p['password'],'Location':0,'Debug':0}
+        if p.get('ssid'):
+            vals['Id'] = str(c['dmr_id']) + p['ssid']
         rules = [r for r in c['routes'] if r['profile_id'] == p['id']]
         # DMRGateway only passes traffic matched by rewriting rules. Each route is a
         # one-to-one RF TG -> remote TG mapping, NOT a cross-network audio fanout.

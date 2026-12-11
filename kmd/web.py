@@ -313,6 +313,7 @@ def create_app(testing=False):
             if not PROFILE_ID.fullmatch(pid): raise Invalid('Profile ID: lowercase letters, numbers, hyphens (1–40)')
             old=next((p for p in c['profiles'] if p['id']==pid),None)
             p={'id':pid,'network':str(d.get('network','')).strip(),'host':str(d.get('host','')).strip(),
+               'ssid':str(d.get('ssid',(old or {}).get('ssid',''))).strip(),
                'port':int(d.get('port',62031)),'password':str(d.get('password') or (old or {}).get('password','')),
                'rf_prefix':str(d.get('rf_prefix',(old or {}).get('rf_prefix',''))).strip(), 'network_prefix':str(d.get('network_prefix',(old or {}).get('network_prefix',''))).strip(), 'dtmf':str(d.get('dtmf','')).strip(),'enabled':bool(d.get('enabled',False))}
             from .config import secret_value

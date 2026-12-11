@@ -20,11 +20,11 @@ function render(){
   $('mode-status').textContent=state.modes.join(' · ');$('network-status').textContent=String(state.profiles.filter(p=>p.enabled).length)+' enabled';
   const ps=$('profiles');ps.replaceChildren();
   state.profiles.forEach(p=>{const line=document.createElement('div');line.className='item';const d=document.createElement('div');d.className='details';d.append(text('b',p.id+' · '+p.network));d.append(text('small',p.host+':'+p.port+' · DTMF '+(p.dtmf||'not set')+' · '+(p.enabled?'Connected on Apply':'Disabled')));d.append(text('small','Password: '+(p.has_password?'Saved':'Not set')+' · API key: '+(p.has_api_key?'Saved':'Not set')));line.append(d);
-    const buttons=document.createElement('div');buttons.className='buttons';const edit=text('button','Edit');edit.className='outline';edit.onclick=()=>{for(const [field,key] of [['profile_id','id'],['profile_network','network'],['profile_host','host'],['profile_port','port'],['profile_dtmf','dtmf'],['profile_rf_prefix','rf_prefix'],['profile_network_prefix','network_prefix']])$(field).value=p[key]??'';$('profile_password').value='';$('profile_api_key').value='';$('profile_clear_password').checked=false;$('profile_clear_api_key').checked=false;$('profile_enabled').checked=p.enabled;alertMsg('Editing '+p.id+' (leave password blank to retain saved password)');};
+    const buttons=document.createElement('div');buttons.className='buttons';const edit=text('button','Edit');edit.className='outline';edit.onclick=()=>{for(const [field,key] of [['profile_id','id'],['profile_network','network'],['profile_ssid','ssid'],['profile_host','host'],['profile_port','port'],['profile_dtmf','dtmf'],['profile_rf_prefix','rf_prefix'],['profile_network_prefix','network_prefix']])$(field).value=p[key]??'';listMasters(p);$('profile_password').value='';$('profile_api_key').value='';$('profile_clear_password').checked=false;$('profile_clear_api_key').checked=false;$('profile_enabled').checked=p.enabled;alertMsg('Editing '+p.id+' (leave password blank to retain saved password)');};
     const switchBtn=text('button','Switch');switchBtn.onclick=async()=>{if(confirm('Switch to '+p.id+' and restart radio services?')){const j=await api('/api/activate/'+encodeURIComponent(p.id));if(j)refreshStatus();}};
     const del=text('button','Delete');del.className='danger';del.onclick=async()=>{if(confirm('Delete '+p.id+' and its routes?'))await api('/api/profiles/'+encodeURIComponent(p.id),null,'DELETE');};
     buttons.append(edit,switchBtn,del);line.append(buttons);ps.append(line);});
-  fill($('route_profile'),state.profiles.map(p=>p.id));
+  $('route_profile').replaceChildren(...state.profiles.map(p => new Option(p.id + ' — ' + p.host + ':' + p.port, p.id)));
   const rs=$('routes');rs.replaceChildren();state.routes.forEach((r,i)=>{const line=document.createElement('div');line.className='item';line.append(text('span',r.profile_id+' · slot '+r.slot+(r.automatic_prefix?' · TG '+r.network_tg+' (automatic routing)':' · RF TG '+r.rf_tg+' → network TG '+r.network_tg)));const del=text('button','Remove');del.className='danger';del.onclick=()=>api('/api/routes/'+i,null,'DELETE');line.append(del);rs.append(line);});
 }
 async function refreshStatus(){try{const res=await fetch('/api/status');const data=await res.json();if(!data.services){$('host-status').textContent='Helper offline';$('host-status').className='bad';return;}
@@ -32,9 +32,41 @@ async function refreshStatus(){try{const res=await fetch('/api/status');const da
 }catch(e){$('host-status').textContent='Status unavailable';$('host-status').className='bad';}}
 function settingsPayload(){const d={};for(const k of ['callsign','dmr_id','rx_mhz','tx_mhz','modem_port','color_code','nac','ran'])d[k]=$(k).value;d.duplex=$('duplex').value==='true';d.rx_offset=Number($('rx_offset').value);d.tx_offset=Number($('tx_offset').value);d.rssi_reference=$('rssi_reference').value;d.modes=[...$('modeChecks').querySelectorAll('input:checked')].map(i=>i.value);return d;}
 function ids(field){return $(field).value.split(',').map(s=>s.trim()).filter(Boolean);}
+function listMasters(profile) {
+  const menu = $('profile_master');
+  const rows = dmrMasters[$('profile_network').value] || [];
+  menu.replaceChildren(new Option('Custom server — enter address below', ''));
+  for (const [name, host, port] of rows) {
+    menu.add(new Option(name + ' — ' + host + ':' + port, host + ':' + port));
+  }
+  if (profile) {
+    const endpoint = profile.host + ':' + profile.port;
+    menu.value = rows.some(([,h,p]) => h + ':' + p === endpoint) ? endpoint : '';
+  } else {
+    menu.selectedIndex = rows.length ? 1 : 0;
+    selectMaster();
+  }
+}
+function selectMaster() {
+  const [host, port] = $('profile_master').value.split(':');
+  $('profile_host').value = host || '';
+  $('profile_port').value = port || '62031';
+}
 fill($('profile_network'),boot.networks);
+$('profile_network').onchange = () => listMasters();
+$('profile_master').onchange = selectMaster;
+for (const id of ['profile_host','profile_port']) $(id).oninput = () => { $('profile_master').value = ''; };
+listMasters();
 $('saveSettings').onclick=()=>api('/api/settings',settingsPayload());
-$('addProfile').onclick=async()=>{if(await api('/api/profiles',{id:$('profile_id').value,network:$('profile_network').value,host:$('profile_host').value,port:$('profile_port').value,password:$('profile_password').value,api_key:$('profile_api_key').value,clear_password:$('profile_clear_password').checked,clear_api_key:$('profile_clear_api_key').checked,dtmf:$('profile_dtmf').value,rf_prefix:$('profile_rf_prefix').value,network_prefix:$('profile_network_prefix').value,enabled:$('profile_enabled').checked})){for(const k of ['profile_password','profile_api_key'])$(k).value='';for(const k of ['profile_clear_password','profile_clear_api_key'])$(k).checked=false;}};
+async function saveProfile(){if(await api('/api/profiles',{id:$('profile_id').value,network:$('profile_network').value,ssid:$('profile_ssid').value,host:$('profile_host').value,port:$('profile_port').value,password:$('profile_password').value,api_key:$('profile_api_key').value,clear_password:$('profile_clear_password').checked,clear_api_key:$('profile_clear_api_key').checked,dtmf:$('profile_dtmf').value,rf_prefix:$('profile_rf_prefix').value,network_prefix:$('profile_network_prefix').value,enabled:$('profile_enabled').checked})){for(const k of ['profile_password','profile_api_key'])$(k).value='';for(const k of ['profile_clear_password','profile_clear_api_key'])$(k).checked=false;return true;}return false;}
+$('addProfile').onclick=saveProfile;
+$('applyProfile').onclick=async()=>{
+  if (!confirm('Save this server and restart the radio services? This can interrupt a QSO.')) return;
+  if (!await saveProfile()) return;
+  const result = await api('/api/apply');
+  if (result) { alertMsg('Server saved and radio settings applied.'); refreshStatus(); }
+  else { alertMsg('Server saved. Apply failed: ' + $('toast').textContent, true); }
+};
 $('route_auto').onchange=()=>{$('route_rf').disabled=$('route_auto').checked;};
 $('addRoute').onclick=()=>api('/api/routes',{profile_id:$('route_profile').value,automatic_prefix:$('route_auto').checked,rf_tg:$('route_rf').value,network_tg:$('route_net').value,slot:$('route_slot').value});
 $('saveReflectors').onclick=()=>api('/api/settings',{...Object.fromEntries(['dapnet_host','dapnet_port','dapnet_key','pocsag_mhz','dstar_family','dstar_number','dstar_ref_module'].map(k=>[k,$(k).value])),ysf_startup:$('ysf_startup').value,ysf_type:$('ysf_type').value,dstar_module:$('dstar_module').value,dstar_gateway_host:$('dstar_gateway_host').value,p25_prefix:$('p25_prefix').value,nxdn_prefix:$('nxdn_prefix').value,p25_static:ids('p25_static'),nxdn_static:ids('nxdn_static')});

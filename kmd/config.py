@@ -38,7 +38,7 @@ def defaults():
         'callsign': '', 'dmr_id': '', 'rx_mhz': '438.8000', 'tx_mhz': '438.8000',
         'duplex': False, 'rx_offset': 0, 'tx_offset': 0, 'rssi_reference': None,
         'modem_port': '/dev/ttyAMA0', 'color_code': 1, 'nac': 293, 'ran': 1,
-        'modes': ['DMR'], 'display_enabled': False, 'display_driver': 'none', 'display_rotation': 0, 'profiles': [], 'routes': [],
+        'modes': ['DMR'], 'display_enabled': True, 'display_driver': 'auto', 'display_rotation': 0, 'profiles': [], 'routes': [],
         'dtmf_enabled': False, 'dtmf_device': 'default',
         'ysf_startup': '', 'ysf_type':'legacy', 'dstar_module':'C', 'dstar_gateway_host':'127.0.0.1', 'p25_prefix':'', 'nxdn_prefix':'', 'p25_static': [], 'nxdn_static': [],
         'updated': None, 'gateway_credentials': {},
@@ -63,7 +63,7 @@ def load():
     c=json.loads(FILE.read_text())
     for k,v in {'duplex':False,'rx_offset':0,'tx_offset':0,'rssi_reference':None,'ysf_type':'legacy','dstar_module':'C','dstar_gateway_host':'127.0.0.1'}.items(): c.setdefault(k,v)
     for k,v in EXTRA_GATEWAY_DEFAULTS.items(): c.setdefault(k,v)
-    for k,v in {'display_enabled':False,'display_driver':'none','display_rotation':0}.items(): c.setdefault(k,v)
+    for k,v in {'display_enabled':True,'display_driver':'auto','display_rotation':0}.items(): c.setdefault(k,v)
     return c
 
 def save(c):

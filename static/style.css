@@ -108,3 +108,10 @@ html[data-kmd-theme] #monitorRows tr.station-doubling td{background:transparent!
 #appearanceDialog input[type=color]{height:44px;padding:4px;cursor:pointer}
 #appearanceDialog .actions{margin:16px 0 0}
 @media(max-width:849px){.header-actions{flex-wrap:wrap}}
+
+#directoryPickers details {margin:.5rem 0;padding:.6rem;border:1px solid currentColor;border-radius:.35rem}
+#directoryPickers summary {cursor:pointer;font-weight:600}
+#directoryPickers details[open] {display:grid;gap:.45rem}
+#directoryPickers select {width:100%}
+
+[hidden]{display:none!important}

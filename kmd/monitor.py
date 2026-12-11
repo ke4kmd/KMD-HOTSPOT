@@ -79,7 +79,8 @@ def parse_activity(lines, now=None, reference=None):
         key=(m.group(1).upper(),m.group(2).upper(),tg.group(1) if tg else None)
         previous=entries.get(key)
         b=BER.search(line)
-        record={'mode':key[0],'callsign':key[1], 'talkgroup':key[2],
+        slot=re.search(r'\bslot\s*([12])\b',line,re.I)
+        record={'timeslot':slot.group(1) if slot else None,'mode':key[0],'callsign':key[1], 'talkgroup':key[2],
                 'rssi_dbm':int(rssi.group(1)) if rssi else (previous or {}).get('rssi_dbm'),
                 'ber_percent':float(b.group(1)) if b and 0 <= float(b.group(1)) <= 100 else None,
                 'country':None,'first_name':None,'device':None,'audio_level':None,

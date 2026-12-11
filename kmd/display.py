@@ -5,13 +5,30 @@ using luma.lcd default DC/RST pin configuration. Hardware validation required.
 """
 import time
 import os
-import glob
-import struct
+import json
+import re
+from functools import lru_cache
+from urllib.parse import urlencode
+from urllib.request import urlopen
 from pathlib import Path
 from .config import load
 from .monitor import activity
 
-VERSION = '6.0.6'
+VERSION = '6.0.7'
+
+@lru_cache(maxsize=256)
+def station_profile(call, hour):
+    """Cache lookups outside the RF process. Only accept an exact callsign."""
+    if not re.fullmatch(r'[A-Z0-9/]{3,15}',call):
+        return {}
+    try:
+        url='https://radioid.net/api/dmr/user/?'+urlencode({'callsign':call})
+        with urlopen(url,timeout=2) as response:
+            records=json.loads(response.read(131072)).get('results',[])
+        match=next((r for r in records if r.get('callsign','').upper()==call),{})
+        return {key:str(match[key])[:48] for key in ('first_name','city','county','country') if match.get(key)}
+    except (OSError,ValueError,TypeError,AttributeError):
+        return {}
 
 def screen_content(settings, stations):
     active = next((x for x in stations if x.get('is_transmitting')), None)
@@ -19,6 +36,7 @@ def screen_content(settings, stations):
     call = (active or {}).get('callsign') or 'Listening'
     country = (active or {}).get('country') or ''
     return {'version': VERSION, 'mode': mode, 'callsign': call, 'country': country,
+            **{key:(active or {}).get(key) for key in ('first_name','city','county','timeslot','talkgroup')},
             'transmitting': bool(active)}
 
 def draw_frame(content, size=(128,64), color=False, rotation=0):
@@ -40,6 +58,16 @@ def draw_frame(content, size=(128,64), color=False, rotation=0):
             if flag is not None and w>=160 and h>=110:
                 im.paste(flag,(w-flag.width-5, h-flag.height-5))
 
+    details = [('TS', 'timeslot'), ('TG', 'talkgroup'), ('Name','first_name'),
+               ('City','city'), ('County','county')]
+    rows = [label+' '+str(content[key]) for label,key in details if content.get(key)]
+    top = (101 if content.get('country') else 78) if h>=100 else (49 if content.get('country') else 44)
+    capacity = max(1, (h-top)//13)
+    if len(rows)>capacity:
+        page = int(time.time()//3) % ((len(rows)+capacity-1)//capacity)
+        rows = rows[page*capacity:(page+1)*capacity]
+    for index,line in enumerate(rows):
+        d.text((4,top+13*index),line,fill=fg)
     if rotation: im=im.rotate(rotation,expand=False)
     return im
 
@@ -106,6 +134,9 @@ def run():
                 else: raise ValueError('Unsupported display')
                 key=driver
             info=screen_content(settings,activity().get('stations',[]))
+            if info['transmitting'] and info['mode'] in ('DMR','NXDN'):
+                profile=station_profile(info['callsign'],int(time.time()//3600))
+                info.update({k:v for k,v in profile.items() if not info.get(k)})
             im=draw_frame(info, (device.width,device.height),driver in ('st7789-spi','st7735-spi'),settings.get('display_rotation',0))
             device.display(im)
         except Exception as exc:

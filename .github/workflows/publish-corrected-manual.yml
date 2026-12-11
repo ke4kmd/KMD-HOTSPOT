@@ -1,0 +1,30 @@
+name: Publish corrected v6.0.7 operator manual
+on:
+  push:
+    branches: [docs/publish-v607-operator-manual]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replace and verify the operator manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v6.0.7-beta
+          name=KMD-HOTSPOT-v6.0.7-COMPLETE-UPDATED-USER-MANUAL.pdf
+          expected=0adcaf93695129d2d3e3cd5a1fa7c34a2d4662cf2044bbde46d723ea9d59eafa
+          echo "$expected  docs/manuals/$name" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/verify"
+          gh release download "$tag" --pattern "$name" --dir "$RUNNER_TEMP/previous"
+          if ! gh release upload "$tag" "docs/manuals/$name" --clobber; then
+            gh release upload "$tag" "$RUNNER_TEMP/previous/$name" --clobber
+            exit 1
+          fi
+          gh release download "$tag" --pattern "$name" --dir "$RUNNER_TEMP/verify"
+          echo "$expected  $RUNNER_TEMP/verify/$name" | sha256sum -c -

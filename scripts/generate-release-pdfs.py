@@ -28,7 +28,7 @@ styles["BodyText"].leading = 13
 def build(suffix, title, sources, appendix):
     out = root / f"KMD-HOTSPOT-{version}-{suffix}.pdf"
     tmp = out.with_suffix(".front.pdf")
-    story = [Paragraph(f"KMD HOTSPOT SOFTWARE {version}", styles["Title"]),
+    story = [Paragraph(f"KMD Hotspot OS {version} BETA", styles["Title"]),
              Paragraph(title, styles["Heading1"]),
              Paragraph("Beta documentation. Physical boot and RF testing are not certified. Historical text retains original version labels; current release notes take precedence.", styles["BodyText"])]
     if suffix == "COMPLETE-UPDATED-USER-MANUAL":

@@ -1,4 +1,4 @@
-"""Authenticated LAN dashboard for KMD HOTSPOT SOFTWARE."""
+"""Authenticated LAN dashboard for KMD Hotspot OS."""
 import copy
 import json
 import os

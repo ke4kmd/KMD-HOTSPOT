@@ -1,0 +1,26 @@
+name: Keep only the current beta publicly listed
+on:
+  push:
+    branches: [maintenance/show-current-public-release]
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Move historical releases to drafts and preserve their assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api/481043243" | jq -e '.tag_name=="v6.0.8-beta" and .draft==false' >/dev/null
+          for pair in 478552442:v6.0.7-beta 477049848:v6.0.6-beta 462947779:v6.0.5 461291689:v6.0.4; do
+            id=${pair%%:*}
+            tag=${pair#*:}
+            gh api "$api/$id" > before.json
+            jq -e --arg tag "$tag" '.tag_name==$tag' before.json >/dev/null
+            gh api -X PATCH "$api/$id" -F draft=true > after.json
+            jq -e '.draft==true' after.json >/dev/null
+            diff <(jq -c '[.assets[].id]|sort' before.json) <(jq -c '[.assets[].id]|sort' after.json)
+          done

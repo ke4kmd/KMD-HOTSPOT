@@ -1,0 +1,28 @@
+name: Deduplicate published operator manuals
+on:
+  push:
+    branches: [maintenance/deduplicate-release-manuals]
+permissions:
+  contents: write
+jobs:
+  manuals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate retained editions and remove superseded assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets="repos/$GITHUB_REPOSITORY/releases/assets"
+          verify() {
+            local tag=$1 id=$2 file=$3 hash=$4
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | jq -e --arg id "$id" --arg file "$file" --arg digest "sha256:$hash" '.assets | any((.id|tostring)==$id and .name==$file and .digest==$digest)' > /dev/null
+          }
+          new=f34bf1504e9a01abe33e4969c584d1e2ecaba88f79ab9d3f1e1190960e7a05d7
+          prev=e9be291bace639168c05b67681bede3721754fdfd592a2a3e7f7ed2ebc06ae55
+          verify v6.0.8-beta 879795549 KMD-HOTSPOT-v6.0.8-User-Manual-Rev-3.pdf "$new"
+          verify v6.0.7-beta 867813183 KMD-HOTSPOT-v6.0.7-User-Manual-Rev-1.pdf "$prev"
+          verify v6.0.8-beta 879795853 KMD-HOTSPOT-v6.0.8-COMPLETE-UPDATED-USER-MANUAL.pdf "$new"
+          verify v6.0.8-beta 879353078 KMD-HOTSPOT-v6.0.8-User-Manual-Rev-2.pdf 120ba66af14d46e4de4af16f7d2106893afe9c227c9e3d7eba11dab222799658
+          verify v6.0.7-beta 867813343 KMD-HOTSPOT-v6.0.7-COMPLETE-UPDATED-USER-MANUAL.pdf "$prev"
+          for id in 879795853 879353078 867813343; do gh api --method DELETE "$assets/$id"; done

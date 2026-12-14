@@ -68,7 +68,7 @@ def render_dmr(c):
         'Log': {'DisplayLevel':1,'MQTTLevel':0},
         'Voice': {'Enabled':0},
         'Info': {'Callsign':c['callsign'],'TXFrequency':tx,'RXFrequency':rx,'Power':1,'ColorCode':c['color_code'],
-                 'Duplex':int(c.get('duplex',False)),'Slot1':1,'Slot2':1,'Latitude':0,'Longitude':0,'Location':'Not specified','Description':'KMD HOTSPOT SOFTWARE'},
+                 'Duplex':int(c.get('duplex',False)),'Slot1':1,'Slot2':1,'Latitude':0,'Longitude':0,'Location':'Not specified','Description':'KMD Hotspot OS'},
         'XLX Network': {'Enabled':0},
     }
     for i in range(1, 6):
@@ -95,7 +95,7 @@ def render_ysf(c):
     return ini({'General': {'Callsign':c['callsign'],'Suffix':'ND','Id':c['dmr_id'], 'RptAddress':'127.0.0.1','RptPort':3200,
                             'LocalAddress':'127.0.0.1','LocalPort':4200,'Daemon':0},
                 'Info':{'RXFrequency':rx,'TXFrequency':tx,'Power':1,'Latitude':0,'Longitude':0,'Name':'KMD Hotspot',
-                        'Description':'KMD HOTSPOT SOFTWARE'},
+                        'Description':'KMD Hotspot OS'},
                 'Log':{'DisplayLevel':1,'MQTTLevel':0},
                 'Network':{'Startup':ysf_destination(c.get('ysf_type','legacy'),c['ysf_startup']),'InactivityTimeout':10,'Reconnect':0,'Revert':0},
                 'YSF Network':{'Enable':1,'Port':42000,'Hosts':str(ETC/'YSFHosts.json'),'ReloadTime':60},
@@ -112,7 +112,7 @@ def render_nxdn(c):
     return ini({'General':{'Callsign':c['callsign'],'Suffix':'NXDN','RptProtocol':'Icom',
                            'RptAddress':'127.0.0.1','RptPort':14021,'LocalPort':14020,'Daemon':0},
                 'Info':{'RXFrequency':rx,'TXFrequency':tx,'Power':1,'Latitude':0,'Longitude':0,'Name':'KMD Hotspot',
-                        'Description':'KMD HOTSPOT SOFTWARE'},
+                        'Description':'KMD Hotspot OS'},
                 'Log':{'DisplayLevel':1,'MQTTLevel':0},'Voice':{'Enabled':0},
                 'Network':{'Port':14050,'HostsFile1':str(ETC/'NXDNHosts.json'),'HostsFile2':str(ETC/'NXDNHosts.txt'),
                            'ReloadTime':60,'Static':','.join(encode(n,c.get('nxdn_prefix',''),65535) for n in c['nxdn_static']),'RFHangTime':120,'NetHangTime':60}})

@@ -10,7 +10,7 @@ on:
       version:
         description: Software version (must match maintained README)
         required: true
-        default: v6.0.7
+        default: v6.0.8
         type: string
       public_approved:
         description: Approve public beta after security and redistribution review
@@ -309,7 +309,7 @@ jobs:
             gh release view "$TAG" --json isDraft,targetCommitish | jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' >/dev/null
           else
             if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
-            gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD HOTSPOT SOFTWARE $VERSION BETA" --notes "Flash the image for your Pi using balenaEtcher. Each architecture has a SHA-256 checksum. The source index and numbered source archives accompany the images. Community physical hardware testing is pending."
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "KMD Hotspot OS $VERSION BETA" --notes "Flash the image for your Pi using balenaEtcher. Each architecture has a SHA-256 checksum. The source index and numbered source archives accompany the images. Community physical hardware testing is pending."
           fi
           gh release upload "$TAG" output/* source-assets/* --clobber
           gh release view "$TAG" --json assets --jq '.assets[].name' | sort > remote-names.txt

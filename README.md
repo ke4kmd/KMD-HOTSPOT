@@ -1,3 +1,7 @@
+# KMD Hotspot OS v6.0.8 BETA
+
+KMD Hotspot OS is the Raspberry Pi operating system for KMD multimode hotspots. On small hotspot displays, the product name is shortened to KMD Hotspot.
+
 # KMD HOTSPOT SOFTWARE v6.0.7 BETA
 
 Sign in to view the station Dashboard. Open Configuration for DMR servers, SSID and Save and Apply. Use Bridging for routes and gateway destinations, Global Live for relay presence, and Admin for network setup and diagnostics. Compatible SSD1306 displays default to on at boot. Global Live requires a configured HTTPS relay. PebbleHost setup is deferred.

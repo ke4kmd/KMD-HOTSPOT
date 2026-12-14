@@ -14,7 +14,7 @@ from pathlib import Path
 from .config import load
 from .monitor import activity
 
-VERSION = '6.0.7'
+VERSION = '6.0.8'
 
 @lru_cache(maxsize=256)
 def station_profile(call, hour):

@@ -18,9 +18,9 @@ jobs:
           set -euo pipefail
           tag=v6.0.8-beta
           name=KMD-HOTSPOT-v6.0.8-COMPLETE-UPDATED-USER-MANUAL.pdf
-          revision=2
+          revision=3
           versioned="KMD-HOTSPOT-v6.0.8-User-Manual-Rev-${revision}.pdf"
-          expected=120ba66af14d46e4de4af16f7d2106893afe9c227c9e3d7eba11dab222799658
+          expected=f34bf1504e9a01abe33e4969c584d1e2ecaba88f79ab9d3f1e1190960e7a05d7
           echo "$expected  docs/manuals/$name" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/verify"
           gh release download "$tag" --pattern "$name" --dir "$RUNNER_TEMP/previous"

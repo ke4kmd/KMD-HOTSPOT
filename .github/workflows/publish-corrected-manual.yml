@@ -1,0 +1,43 @@
+name: Publish corrected v6.0.8 operator manual
+on:
+  push:
+    branches: [docs/publish-v608-operator-manual]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replace and verify the operator manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v6.0.8-beta
+          name=KMD-HOTSPOT-v6.0.8-COMPLETE-UPDATED-USER-MANUAL.pdf
+          revision=2
+          versioned="KMD-HOTSPOT-v6.0.8-User-Manual-Rev-${revision}.pdf"
+          expected=120ba66af14d46e4de4af16f7d2106893afe9c227c9e3d7eba11dab222799658
+          echo "$expected  docs/manuals/$name" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/verify"
+          gh release download "$tag" --pattern "$name" --dir "$RUNNER_TEMP/previous"
+          cp "docs/manuals/$name" "$RUNNER_TEMP/$versioned"
+          # An edition is immutable. A retry can reuse it only if its bytes match.
+          latest=$(gh release view "$tag" --json assets --jq '.assets[].name' | sed -nE 's/^KMD-HOTSPOT-v6[.]0[.]8-User-Manual-Rev-([0-9]+)[.]pdf$/\1/p' | sort -n | tail -1)
+          if [[ "$revision" == "${latest:-0}" ]]; then
+            gh release download "$tag" --pattern "$versioned" --dir "$RUNNER_TEMP/verify"
+          else
+            test "$revision" -eq "$(( ${latest:-1} + 1 ))"
+            gh release upload "$tag" "$RUNNER_TEMP/$versioned"
+            gh release download "$tag" --pattern "$versioned" --dir "$RUNNER_TEMP/verify"
+          fi
+          echo "$expected  $RUNNER_TEMP/verify/$versioned" | sha256sum -c -
+          if ! gh release upload "$tag" "docs/manuals/$name" --clobber; then
+            gh release upload "$tag" "$RUNNER_TEMP/previous/$name" --clobber
+            exit 1
+          fi
+          gh release download "$tag" --pattern "$name" --dir "$RUNNER_TEMP/verify"
+          echo "$expected  $RUNNER_TEMP/verify/$name" | sha256sum -c -

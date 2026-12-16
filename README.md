@@ -2,6 +2,18 @@
 
 KMD Hotspot OS is the Raspberry Pi operating system for KMD multimode hotspots. On small hotspot displays, the product name is shortened to KMD Hotspot.
 
+## Current public beta: installation and testing
+
+Download the [v6.0.8 BETA release](https://github.com/ke4kmd/KMD-HOTSPOT/releases/tag/v6.0.8-beta). Select the preinstalled 32-bit or 64-bit image appropriate for your Raspberry Pi and its matching checksum file. Verify the SHA-256 of the compressed image, back up your existing SD card, then flash the .img.xz with balenaEtcher and complete its validation. The images include Raspberry Pi OS, KMD and the core radio executables; hardware configuration is still required.
+
+Connect Ethernet to a DHCP router. Try http://pi-star.local/ or http://kmdhotspot.local/; use the DHCP-assigned IP address if neither resolves. For the 2.4 GHz setup AP, place a unique password (12–63 letters, digits, underscores or hyphens) in kmd-setup-password.txt on the boot partition before powering up. Join KMD-HOTSPOT and open http://192.168.50.1/. Initial dashboard credentials are pi-star / raspberry; change the password immediately. Keep the dashboard on a trusted LAN and do not expose it to the internet.
+
+The release includes an illustrated manual, cumulative PDF README, checksums and corresponding-source archives. Automated build verification is not physical hardware certification. Test boot, Wi-Fi, Ethernet, modem configuration and RF on your exact board before relying on it. Do not use this beta for critical emergency communications. PebbleHost relay setup remains deferred.
+
+## Historical documentation (not current installation instructions)
+
+The following cumulative sections preserve previous release states and limitations. Statements about earlier publication restrictions, missing images and installation procedures refer to those historical versions, not the current public beta.
+
 # KMD HOTSPOT SOFTWARE v6.0.7 BETA
 
 Sign in to view the station Dashboard. Open Configuration for DMR servers, SSID and Save and Apply. Use Bridging for routes and gateway destinations, Global Live for relay presence, and Admin for network setup and diagnostics. Compatible SSD1306 displays default to on at boot. Global Live requires a configured HTTPS relay. PebbleHost setup is deferred.

@@ -40,6 +40,11 @@ jobs:
           git fetch --depth=1 origin "$BASE"
           previous=$(git show "$BASE:release.json" | jq -er .version)
           current=$(jq -er .version release.json)
+          # Permit same-version README-only maintenance; runtime and workflow
+          # changes still require a new version. PRs never publish images.
+          if [[ "$current" == "$previous" ]] && [[ "$(git diff --name-only "$BASE" HEAD)" == "README.md" ]]; then
+            exit 0
+          fi
           dpkg --compare-versions "${current#v}" gt "${previous#v}"
       - name: Resolve release configuration
         id: config
